@@ -31,7 +31,7 @@ QUALITY = 92
 # id: (source set, gain of the albedo's linear light per channel, then how far it is lifted towards white, 0-1)
 DERIVED = {"gs_paint_white": ("PaintedPlaster017", (1.65, 1.65, 1.65), 0.0),
            "gs_paint_bright": ("PaintedPlaster017", (1.65, 1.65, 1.65), 0.76),  # for colours up to 250 of 255
-           "gs_moss_light": ("Moss002", (2.2, 3.2, 7.0), 0.0)}
+           "gs_moss_light": ("Moss002", (2.2, 4.2, 7.0), 0.0)}
 # A tier is flagged "weak" when neither albedo nor normal carries detail an upscale of the tier below would not have.
 MIN_RESIDUAL = 1.0  # mean absolute difference from the upscale, of 255
 MIN_SHARPER = 1.3   # high-pass energy of the tier over that of the upscale

@@ -220,8 +220,10 @@ def plan(doc, blob):
             t = doc["textures"][p["baseColorTexture"]["index"]]
             img = doc["images"][t.get("source", t.get("extensions", {}).get("EXT_texture_webp", {}).get("source"))]
             raw = view_bytes(doc, blob, img["bufferView"])
-            a = np.asarray(Image.open(io.BytesIO(raw)).convert("RGB"), float) / 255
-            colour = colour * lin(a).reshape(-1, 3).mean(0)
+            src = Image.open(io.BytesIO(raw))
+            a = np.asarray(src.convert("RGB"), float) / 255
+            # Godot has no sRGB view of a one-channel image: a grey one is sampled as linear, and that is the colour seen
+            colour = colour * (a if src.mode in ("L", "LA") else lin(a)).reshape(-1, 3).mean(0)
         if m.get("alphaMode", "OPAQUE") != "OPAQUE" or "emissiveFactor" in m or re.search(KEEP, name.lower()):
             sets.append(None)
             if "baseColorTexture" in p or "normalTexture" in m:
