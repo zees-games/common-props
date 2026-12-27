@@ -28,7 +28,10 @@ PH = {"albedo": "Diffuse", "normal": "nor_gl", "roughness": "Rough", "ao": "AO"}
 QUALITY = 92
 # Sets made here from a pinned one: {set: (source set, linear gain on the albedo)}. A white with surface detail,
 # which no CC0 original is (the snow sets read as marble on a prop). Normal and roughness are the source's.
-DERIVED = {"gs_paint_white": ("PaintedPlaster017", 1.65)}
+# id: (source set, gain of the albedo's linear light per channel, then how far it is lifted towards white, 0-1)
+DERIVED = {"gs_paint_white": ("PaintedPlaster017", (1.65, 1.65, 1.65), 0.0),
+           "gs_paint_bright": ("PaintedPlaster017", (1.65, 1.65, 1.65), 0.76),  # for colours up to 250 of 255
+           "gs_moss_light": ("Moss002", (2.2, 3.2, 7.0), 0.0)}
 # A tier is flagged "weak" when neither albedo nor normal carries detail an upscale of the tier below would not have.
 MIN_RESIDUAL = 1.0  # mean absolute difference from the upscale, of 255
 MIN_SHARPER = 1.3   # high-pass energy of the tier over that of the upscale
@@ -151,26 +154,28 @@ def scaled(img, name, side):
     return img
 
 
-def brighten(img, gain):
-    """sRGB image with its linear light multiplied by `gain`."""
+def brighten(img, gain, lift=0.0):
+    """sRGB image with its linear light multiplied by `gain` (per channel) and then lifted towards white."""
     lut = []
-    for v in range(256):
-        c = v / 255
-        c = min(1.0, (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4) * gain)
-        lut.append(round(255 * (c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)))
-    return img.convert("RGB").point(lut * 3)
+    for g in gain:
+        for v in range(256):
+            c = v / 255
+            c = min(1.0, (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4) * g)
+            c = lift + (1 - lift) * c
+            lut.append(round(255 * (c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)))
+    return img.convert("RGB").point(lut)
 
 
 def derive(_args):
     """The repository tiers of the derived sets, from those of their source set."""
     from PIL import Image
-    for sid, (base, gain) in DERIVED.items():
+    for sid, (base, gain, lift) in DERIVED.items():
         for tier in sorted(os.listdir(os.path.join(LIB, base)), key=SIDES.get):
             for name in sorted(os.listdir(os.path.join(LIB, base, tier))):
                 src, d = os.path.join(LIB, base, tier, name), os.path.join(LIB, sid, tier)
                 os.makedirs(d, exist_ok=True)
                 if name == "albedo.webp":
-                    save(brighten(Image.open(src), gain), LIB, sid, tier, "albedo")
+                    save(brighten(Image.open(src), gain, lift), LIB, sid, tier, "albedo")
                 else:
                     with open(src, "rb") as f, open(os.path.join(d, name), "wb") as g:
                         g.write(f.read())
@@ -212,10 +217,10 @@ def build_set(job):
             if res == "2k" and "2k" in have:
                 images = {m: Image.open(os.path.join(LIB, sid, "2k", m + ".webp")) for m in wanted}
             else:
-                base, gain = DERIVED.get(sid, (sid, 1.0))
+                base, gain, lift = DERIVED.get(sid, (sid, None, 0.0))
                 images = native(base, "ambientCG" if sid in DERIVED else source, res, wanted, pins, got, cache)
                 if sid in DERIVED and "albedo" in images:
-                    images["albedo"] = brighten(images["albedo"], gain)
+                    images["albedo"] = brighten(images["albedo"], gain, lift)
             lost = [m for m in wanted if m not in images or max(images[m].size) < SIDES[res]]
             if lost:
                 notes.append("%s\tno native %s: %s" % (sid, res, ",".join(lost)))

@@ -29,18 +29,18 @@ Nothing from Valve or any other game's files. An asset whose licence cannot be e
 
 ## Pack sizes
 
-Source bytes, before import and compression (`packs.py sizes`).
+Source bytes, before import and compression (`packs.py sizes [--tier T]`). Files and share are the default (1k) pack.
 
-| Pack | Files | MB | Of full |
-| --- | ---: | ---: | ---: |
-| airdrift | 4043 | 1398 | 42% |
-| fatal-contact | 5978 | 2666 | 80% |
-| hide-n-seek | 1185 | 384 | 12% |
-| lam | 2115 | 753 | 23% |
-| mg-wipeout | 1282 | 405 | 12% |
-| playlot | 3733 | 1184 | 36% |
-| zombie-zone | 4841 | 1556 | 47% |
-| full | 7539 | 3321 | 100% |
+| Pack | Files | 1k MB | Of full | 512 MB | 2k MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| airdrift | 4066 | 1481 | 41% | 1670 | 3848 |
+| fatal-contact | 6002 | 2820 | 78% | 3048 | 5577 |
+| hide-n-seek | 1220 | 408 | 11% | 453 | 1226 |
+| lam | 2134 | 799 | 22% | 902 | 2538 |
+| mg-wipeout | 1373 | 450 | 13% | 498 | 1280 |
+| playlot | 3756 | 1328 | 37% | 1503 | 3994 |
+| zombie-zone | 4896 | 1779 | 49% | 2001 | 5179 |
+| full | 7539 | 3595 | 100% | 3859 | 6678 |
 
 ## Building packs
 
@@ -74,15 +74,19 @@ python3 tools/packs.py scan --family /path/to/the/repos   # refresh games/*.json
 
 | What | How |
 | --- | --- |
+| Tiered packs | `python3 tools/packs.py build --game NAME --tier 512\|1k\|2k --out DIR`; `packs.py verify` checks every reference |
 | 512, 1k, 2k (committed) | `python3 tools/rebake.py build`, then `rebake.py verify` and `rebake.py catalogue` |
 | 4k, 8k (not committed) | `tiers.py build --tiers 4k --out DIR`, then `rebake.py build --tiers 4k --out DIR2 --pbr DIR` |
-| Neutral white paint set | `python3 tools/tiers.py derive` writes `gs_paint_white` (PaintedPlaster017, brightened) |
+| Brighter derived sets | `python3 tools/tiers.py derive` writes `gs_paint_white`, `gs_paint_bright` and `gs_moss_light` |
 | Built 4k output | staging02: `~/cp-tiers/out/<set>/4k` (surface sets), `~/cp-tiers/rebake4k` (own, dotmap) |
 
 - `rebake.py` draws every opaque material with a CC0 set from `pbr-library`, tinted to its old colour; geometry is unchanged.
 - Re-running keeps the sets already chosen. After changing its rules, restore `model-library/{own,dotmap}` first.
-- The gs-map-convert generator writes the old flat materials: rebake after regenerating.
-- `packs.py` does not yet carry the `pbr-library` textures the 512 and 2k files point to.
+- A tint can only darken, so a colour brighter than its set takes a brighter derived set. `verify` compares every
+  tier with the original colour (sRGB levels).
+- `build` marks every `own/` glb with the gs-map-convert generator's version, so the generator leaves it alone. After
+  that version changes, run `build` again: `verify` fails on a glb the generator would rewrite or did rewrite.
+- A tiered pack stores `pbr-library/` as `pbr/` and rewrites the glTF paths. 4k and 8k cannot be packed yet.
 
 ## How a game should load them
 

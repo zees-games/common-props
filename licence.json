@@ -9443,6 +9443,8 @@
   {
    "paths": [
     "pbr-library/PaintedPlaster017/",
+    "pbr-library/gs_paint_bright/",
+    "pbr-library/gs_moss_light/",
     "pbr-library/gs_paint_white/"
    ],
    "licence": "CC0-1.0",

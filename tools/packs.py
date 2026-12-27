@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
 """Per-game packs from this repository.
 
-  packs.py sizes                      size of every game's pack against the whole set
-  packs.py build --game NAME --out DIR [--dry-run] [--import]
-  packs.py build --full --out DIR [--dry-run] [--import]
+  packs.py sizes [--tier T]           size of every game's pack against the whole set
+  packs.py build --game NAME --out DIR [--tier T] [--dry-run] [--import]
+  packs.py build --full --out DIR [--tier T] [--dry-run] [--import]
+  packs.py verify                     every file a packed model refers to is in its pack, per game and tier
   packs.py scan --family DIR          refresh games/*.json from the *-maps repositories under DIR
 
 `build` makes a Godot project folder per pack (files laid out as GSMapStore reads them: pbr/, models/, sounds/) with
 VRAM-compressed import markers, licence.json and credits.json. The full pack also gets groups.json with one download
-group `game-<name>` per game. Nothing is published. The slicing and licence code is gs-map-convert's (gsbsp.storepack).
+group `game-<name>` per game. Nothing is published.
+
+A tier (512, 1k, 2k; default 1k) pack holds what the maps name (the 1k models and the listed sets) and, for another
+tier, each model's `<stem>.<tier>.gltf` with what it draws and the listed sets at that tier. Other tiers stay out.
+In the pack `pbr-library/` is `pbr/`, so the tier glTFs' image paths are rewritten. The slicing and licence code is gs-map-convert's (gsbsp.storepack).
 """
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, os, posixpath, re, shutil, struct, subprocess, sys
+from urllib.parse import unquote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAMES = {"airdrift": ["airdrift-maps"], "fatal-contact": ["fc-dm-maps", "fc-surf-dm-maps"], "playlot": ["playlot-maps"],
          "zombie-zone": ["zombie-zone-maps"], "mg-wipeout": ["mg-wipeout-maps"], "hide-n-seek": ["hide-n-seek-maps"],
          "lam": ["lam-maps"]}
+TIERS = ("512", "1k", "2k")  # the tiers in the repository; 4k is built outside it (tiers.py, rebake.py)
+VARIANT = re.compile(r"[._](512|2k)\.(gltf|jpg|jpeg|png|webp)$")
 SCAN_SKIP = {".git", ".stores", "model-library", "pbr-library", "dist", ".godot", "textures", "screenshots", "node_modules"}
 sp = None
 
@@ -52,34 +60,97 @@ def games():
     return out
 
 
-def item_files(item):
-    """[(path in this repository, path in the pack)] of one item."""
+def gltf_json(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] == b"glTF":
+        data = data[20:20 + struct.unpack_from("<I", data, 12)[0]]
+    return json.loads(data)
+
+
+def refs(path):
+    """The files a .gltf or .glb refers to, as written."""
+    g = gltf_json(path)
+    return [unquote(x["uri"]) for x in g.get("buffers", []) + g.get("images", []) if not x.get("uri", "data:").startswith("data:")]
+
+
+def packed(uri):
+    return uri.replace("pbr-library/", "pbr/")
+
+
+def set_files(sid, tier):
+    base = os.path.join(ROOT, "pbr-library", sid, tier)
+    return [("pbr-library/%s/%s/%s" % (sid, tier, n), "pbr/%s/%s/%s" % (sid, tier, n)) for n in sorted(os.listdir(base))]
+
+
+def item_files(item, tier="1k"):
+    """[(path in this repository, path in the pack)] of one item at a tier."""
     if item[0] == "p":
-        base = os.path.join(ROOT, "pbr-library", item[1], item[2])
-        return [("pbr-library/%s/%s/%s" % (item[1], item[2], n), "pbr/%s/%s/%s" % (item[1], item[2], n))
-                for n in sorted(os.listdir(base))]
-    return [("model-library/" + f, "models/" + f) for f in sp._model_files(os.path.join(ROOT, "model-library"), item[1])]
+        out = set_files(item[1], item[2])
+        if tier != item[2] and os.path.isdir(os.path.join(ROOT, "pbr-library", item[1], tier)):
+            out += set_files(item[1], tier)
+        return out
+    store = os.path.join(ROOT, "model-library")
+    out = []
+    for f in sp._model_files(store, item[1]):
+        v = VARIANT.search(f)
+        if not v or v.group(1) == tier:
+            out.append(("model-library/" + f, "models/" + f))
+    variant = "%s.%s.gltf" % (os.path.splitext(item[1])[0], tier)
+    if tier != "1k" and os.path.isfile(os.path.join(store, variant)):
+        for u in [posixpath.basename(variant)] + refs(os.path.join(store, variant)):
+            src = posixpath.normpath(posixpath.join("model-library", posixpath.dirname(variant), u))
+            out.append((src, packed(src) if src.startswith("pbr-library/") else "models/" + src[len("model-library/"):]))
+    return out
 
 
-def listing(spec):
+def listing(spec, tier="1k"):
     """{pack path: repository path} of one game's list."""
     out = {}
     for item in spec["items"]:
-        for src, dst in item_files(tuple(item)):
+        for src, dst in item_files(tuple(item), tier):
             out[dst] = src
     for s in spec["sounds"]:
         out[s] = s
     return out
 
 
+def missing(files):
+    """What the models of a pack listing refer to that the pack does not hold."""
+    out = []
+    for dst, src in sorted(files.items()):
+        if dst.endswith((".gltf", ".glb")):
+            for u in refs(os.path.join(ROOT, src)):
+                if posixpath.normpath(posixpath.join(posixpath.dirname(dst), packed(u))) not in files:
+                    out.append("%s: %s is not in the pack" % (dst, u))
+    return out
+
+
+def check():
+    """Every pack at every tier; returns the missing references."""
+    every, bad = games(), []
+    for tier in TIERS:
+        specs = [("full", union(every.values(), tier))] + [(n, listing(s, tier)) for n, s in every.items()]
+        found = []
+        for name, files in specs:
+            found += ["%s %s: %s" % (name, tier, m) for m in missing(files)]
+        full = specs[0][1]
+        print("packs verify: %s: %d packs, full %d files (%d tier glTFs), %d references missing"
+              % (tier, len(specs), len(full), sum(d.endswith(".%s.gltf" % tier) for d in full), len(found)))
+        bad += found
+    for line in bad[:10]:
+        print("packs: " + line)
+    return bad
+
+
 def size(paths):
     return sum(os.path.getsize(os.path.join(ROOT, p)) for p in set(paths))
 
 
-def union(specs):
+def union(specs, tier="1k"):
     out = {}
     for spec in specs:
-        out.update(listing(spec))
+        out.update(listing(spec, tier))
     for d, _, fs in os.walk(os.path.join(ROOT, "sounds")):
         for f in fs:
             if f.endswith(".ogg"):
@@ -88,13 +159,13 @@ def union(specs):
     return out
 
 
-def sizes():
+def sizes(tier="1k"):
     every = games()
-    full = union(every.values())
+    full = union(every.values(), tier)
     total = size(full.values())
     print("%-14s %6s %9s %7s" % ("pack", "files", "MB", "of full"))
     for name, spec in every.items():
-        files = listing(spec)
+        files = listing(spec, tier)
         n = size(files.values())
         print("%-14s %6d %9.1f %6.0f%%" % (name, len(files), n / 1e6, 100.0 * n / total))
     print("%-14s %6d %9.1f %6.0f%%" % ("full", len(full), total / 1e6, 100))
@@ -103,12 +174,15 @@ def sizes():
 def build(args):
     every = games()
     if args.full:
-        name, files = "full", union(every.values())
+        name, files = "full", union(every.values(), args.tier)
     else:
         if args.game not in every:
             sys.exit("packs: unknown game %r (have %s)" % (args.game, ", ".join(every)))
-        name, files = args.game, listing(every[args.game])
-    print("packs: %s: %d files, %.1f MB source" % (name, len(files), size(files.values()) / 1e6))
+        name, files = args.game, listing(every[args.game], args.tier)
+    print("packs: %s %s: %d files, %.1f MB source" % (name, args.tier, len(files), size(files.values()) / 1e6))
+    bad = missing(files)
+    if bad:
+        sys.exit("packs: %d references missing, e.g. %s" % (len(bad), bad[0]))
     if args.dry_run:
         return
     out = os.path.abspath(args.out)
@@ -128,10 +202,46 @@ def build(args):
             doc["licence"]["textures"].append(dict(row, kind="pbr", file="pbr/" + item[1], tier=item[2]))
         else:
             doc["licence"]["model_stand_ins"].append(dict(row, store_file=item[1]))
+    # the tier's own files: sets go through the slicer, models' glTFs and buffers are copied after it
+    sets = {(x["file"][4:], x["tier"]) for x in doc["licence"]["textures"]}
+    for p in files:
+        if p.startswith("pbr/"):
+            sid, tier = p.split("/")[1:3]
+            if (sid, tier) not in sets:
+                sets.add((sid, tier))
+                row = cat.get("pbr:%s:%s" % (sid, tier)) or cat["pbr:%s:1k" % sid]
+                doc["licence"]["textures"].append(dict({k: row[k] for k in ("licence", "author", "url")},
+                                                       kind="pbr", file="pbr/" + sid, tier=tier))
     owners = {}
     out_files = sp.slice_for([doc], os.path.join(ROOT, "pbr-library"), os.path.join(ROOT, "model-library"), dest,
                              credits=False, owners=owners)
     rows = sp.rows_of([doc])
+    for rel in sorted(set(out_files) - set(files)):  # other tiers the slicer took with a model's folder
+        os.remove(os.path.join(dest, rel))
+        if os.path.isfile(os.path.join(dest, rel + ".import")):
+            os.remove(os.path.join(dest, rel + ".import"))
+        owners.pop(rel, None)
+    out_files = [p for p in dict.fromkeys(out_files) if p in files]
+    model_of = {dst: tuple(i)[1] for i in used if i[0] == "m" for _, dst in item_files(tuple(i), args.tier)}
+    for rel in sorted(set(files) - set(out_files)):
+        if not rel.startswith("models/"):
+            continue
+        to = os.path.join(dest, rel)
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        shutil.copyfile(os.path.join(ROOT, files[rel]), to)
+        if rel.endswith(".gltf"):
+            with open(to, encoding="utf-8") as f:
+                text = packed(f.read())
+            with open(to, "w", encoding="utf-8") as f:
+                f.write(text)
+            sp._write_marker(to, sp.IMPORT_MODEL)
+        elif rel.lower().endswith(sp.TEXTURE_EXT):
+            sp.write_import(to)
+        owners[rel] = ("m", model_of[rel])
+        out_files.append(rel)
+    gone = [p for p in out_files if p.endswith((".gltf", ".glb"))
+            for u in refs(os.path.join(dest, p)) if not os.path.isfile(os.path.join(dest, posixpath.dirname(p), u))]
+    assert not gone, "built pack misses what these refer to: %s" % gone[:5]
     for rel in sorted(p for p in files if p.startswith("sounds/")):
         os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
         shutil.copyfile(os.path.join(ROOT, rel), os.path.join(dest, rel))
@@ -146,7 +256,7 @@ def build(args):
     out_files.append("credits.json")
     if args.full:
         with open(os.path.join(dest, "groups.json"), "w") as f:
-            json.dump({"game-" + g: sorted(listing(s)) for g, s in every.items()}, f, indent=1)
+            json.dump({"game-" + g: sorted(listing(s, args.tier)) for g, s in every.items()}, f, indent=1)
         out_files.append("groups.json")
         owners["groups.json"] = ("s", "groups.json")
         rows[("s", "groups.json")] = sp.TOOL_ENTRY | {"url": "https://github.com/zees-games/common-props"}
@@ -206,7 +316,6 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--converter", default=os.path.join(ROOT, "..", "gs-map-convert"))
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("sizes")
     b = sub.add_parser("build")
     which = b.add_mutually_exclusive_group(required=True)
     which.add_argument("--game")
@@ -215,13 +324,17 @@ def main():
     b.add_argument("--dry-run", action="store_true")
     b.add_argument("--import", dest="imp", action="store_true")
     b.add_argument("--godot", default="godot")
+    b.add_argument("--tier", default="1k", choices=TIERS)
+    sub.add_parser("sizes").add_argument("--tier", default="1k", choices=TIERS)
+    sub.add_parser("verify")
     s = sub.add_parser("scan")
     s.add_argument("--family", required=True)
     args = p.parse_args()
     if args.cmd == "build" and not args.dry_run and not args.out:
         p.error("build needs --out (or --dry-run)")
     converter(args.converter)
-    {"sizes": lambda: sizes(), "build": lambda: build(args), "scan": lambda: scan(args)}[args.cmd]()
+    {"sizes": lambda: sizes(args.tier), "build": lambda: build(args), "scan": lambda: scan(args),
+     "verify": lambda: sys.exit(1 if check() else 0)}[args.cmd]()
 
 
 if __name__ == "__main__":

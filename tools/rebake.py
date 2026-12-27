@@ -9,12 +9,18 @@ texture per metre; the geometry is unchanged. Glass, lights, screens and water s
   rebake.py build --tiers 4k --out DIR --pbr DIR   4k/8k .gltf outside the repository (textures from tiers.py build)
   rebake.py verify [--tiers 512,2k] [--out DIR]
 
+A tint can only darken, so a colour brighter than its set gets a brighter set (pick). gs-map-convert rewrites a
+generated glb that lacks its generator mark (modelmap._stale), so `build` stamps the mark on every own/ glb; verify
+fails on an own/ glb the generator would rewrite, on a .glb that lost its sets (a regenerated or re-exported prop:
+run build again), on a tier that differs in colour from the original and on a pack that misses a referenced file.
+
 The sets' native files are pinned (URL + sha256) in tools/tiers.lock.tsv; tiers.py makes their tiers.
 """
 import argparse, hashlib, io, json, os, re, struct, sys
 import numpy as np
 from PIL import Image
 
+import packs
 from tiers import LIB, ROOT, SIDES, catalogue_rows
 
 MODELS = os.path.join(ROOT, "model-library")
@@ -24,7 +30,7 @@ KEEP = r"glass|glow|_lit$|lamp_glow|led|screen|lens|headlight|taillight|sirenb|s
 # (name pattern, sets from the preferred one on; a later one is used when the colour is too bright for it)
 RULES = (
     (r"leaf|hedge|moss", ("Moss002",)),
-    (r"log|bark|trunk", ("bark_brown_02",)),
+    (r"log|bark|trunk", ("bark_brown_02", "Wood096")),
     (r"rust|bin_bits", ("PaintedMetal014", "PaintedMetal010")),
     (r"brick", ("red_bricks_04", "Plaster007")),
     (r"conc|_cs_|cs_conc|dust|screed|_stain|cp_ins|rh_conc|rb_conc", ("Concrete034", "Plaster002")),
@@ -42,6 +48,14 @@ RULES = (
 PAINT = ("PaintedPlaster017", "white_stucco", "gs_paint_white")  # painted or unnamed: the generator's own choice, brighter as needed
 
 
+SLACK = 4  # sRGB levels of 255 a material may come out darker than before
+
+
+def srgb(c):
+    c = np.asarray(c, float)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 0.0031308) ** (1 / 2.4) - 0.055) * 255
+
+
 def lin(c):
     c = np.asarray(c, float)
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
@@ -50,11 +64,21 @@ def lin(c):
 _means = {}
 
 
-def mean(sid, part):
-    if (sid, part) not in _means:
-        a = np.asarray(Image.open(os.path.join(LIB, sid, "1k", part + ".webp")).convert("RGB"), float) / 255
-        _means[sid, part] = lin(a).reshape(-1, 3).mean(0) if part == "albedo" else a.reshape(-1, 3).mean(0)
-    return _means[sid, part]
+def mean(sid, part, tier="1k", lib=LIB):
+    key = sid, part, tier, lib
+    if key not in _means:
+        a = np.asarray(Image.open(os.path.join(lib, sid, tier, part + ".webp")).convert("RGB"), float) / 255
+        _means[key] = lin(a).reshape(-1, 3).mean(0) if part == "albedo" else a.reshape(-1, 3).mean(0)
+    return _means[key]
+
+
+def darker(colour, got):
+    """How many sRGB levels `got` falls short of `colour` (linear), or exceeds it, in the worst channel."""
+    return float(np.max(np.abs(srgb(colour) - srgb(got))))
+
+
+def clipped(sid, colour):
+    return darker(colour, np.minimum(colour, mean(sid, "albedo")))
 
 
 def pick(name, colour, metal):
@@ -68,8 +92,14 @@ def pick(name, colour, metal):
         sets = ("Wood096", "Plaster002") if warm and not name else PAINT
     for sid in sets:
         if np.max(colour / mean(sid, "albedo")) <= 1.08:
-            return sid
-    return max(sets, key=lambda s: mean(s, "albedo").mean())
+            break
+    else:
+        sid = max(sets, key=lambda s: mean(s, "albedo").mean())
+    if clipped(sid, colour) > SLACK:
+        for sid in ("gs_moss_light",) if sid == "Moss002" else ("gs_paint_white", "gs_paint_bright"):
+            if clipped(sid, colour) <= SLACK:
+                break
+    return sid
 
 
 def read_glb(path):
@@ -200,7 +230,7 @@ def plan(doc, blob):
             continue
         sid = pick(name, colour, p.get("metallicFactor", 1.0))
         factor = colour / mean(sid, "albedo")
-        worst = max(worst, float(np.max(colour - np.minimum(factor, 1) * mean(sid, "albedo"))))
+        worst = max(worst, clipped(sid, colour))
         sets.append((sid, (colour, np.minimum(factor, 1))))
         changed = True
     return sets, flat, worst, changed
@@ -270,7 +300,7 @@ def textured(doc, sets, uri):
         if tint is not None:
             colour, factor = tint
             rough = float(mean(sid, "roughness")[1])
-            m.setdefault("extras", {})["gs_set"] = sid
+            m.setdefault("extras", {}).update(gs_set=sid, gs_colour=[round(float(x), 4) for x in colour])
             p["baseColorFactor"] = [round(float(x), 4) for x in factor] + p.get("baseColorFactor", [1, 1, 1, 1])[3:]
             # the roughness image is grey and drives both channels, so both factors are divided by its mean
             p["roughnessFactor"] = round(min(1.0, p.get("roughnessFactor", 1.0) / rough), 4)
@@ -311,6 +341,26 @@ def write(path, data):
     os.replace(path + ".tmp", path)
 
 
+def stamp(path, mark):
+    """Sets the glb's asset.generator, which the generator reads to tell its own current output from a stale one."""
+    with open(path, "rb") as f:
+        data = f.read()
+    n = struct.unpack("<I", data[12:16])[0]
+    doc = json.loads(data[20:20 + n])
+    if mark in doc["asset"].get("generator", ""):
+        return 0
+    doc["asset"]["generator"] = mark + ", textured by common-props tools/rebake.py"
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    rest = data[20 + n:]
+    write(path, struct.pack("<4sIII4s", b"glTF", 2, 20 + len(text) + len(rest), len(text), b"JSON") + text + rest)
+    return 1
+
+
+def material_sets(doc):
+    return [m.get("extras", {}).get("gs_set") for m in doc.get("materials", [])]
+
+
 def props(only):
     for source in SOURCES:
         for name in sorted(os.listdir(os.path.join(MODELS, source))):
@@ -322,12 +372,18 @@ def props(only):
 
 
 def build(args, tiers):
-    counts, used = {}, {}
+    counts, used, stamped = {}, {}, 0
+    modelmap = None if args.out else generator(args)
     for source, name, stem in props(args.only):
         src = os.path.join(MODELS, source, name, stem + ".glb")
         try:
             doc, blob = read_glb(src)
             out, geometry, sets, worst, changed = rebuild(doc, blob)
+            if modelmap and source == "own":
+                mark = modelmap.OWN_GEN
+                out["asset"]["generator"] = mark + ", textured by common-props tools/rebake.py"
+                if not changed:
+                    stamped += stamp(src, mark)
             if not any(sets):
                 counts["%s: no surface to texture" % source] = counts.get("%s: no surface to texture" % source, 0) + 1
                 print("rebake: %s/%s: nothing to texture" % (source, stem))
@@ -352,21 +408,34 @@ def build(args, tiers):
             counts[key] = counts.get(key, 0) + 1
             for s in {s[0] for s in sets if s}:
                 used[s] = used.get(s, 0) + 1
-            if worst > 0.08:
-                print("rebake: %s/%s: a colour is %.2f (linear) darker than before" % (source, stem, worst))
+            if worst > SLACK:
+                print("rebake: %s/%s: a colour is %d levels darker than before" % (source, stem, worst))
         except Exception as e:
             counts["errors"] = counts.get("errors", 0) + 1
             print("rebake: %s/%s: ERROR %s: %s" % (source, stem, type(e).__name__, e))
     print("rebake: " + ", ".join("%s %d" % kv for kv in sorted(counts.items())))
+    print("rebake: %d more glbs stamped as generated" % stamped)
     print("rebake: sets " + " ".join("%s=%d" % kv for kv in sorted(used.items())))
     sys.exit(1 if "errors" in counts else 0)
 
 
+def generator(args):
+    """gs-map-convert's modelmap, which owns the generator mark."""
+    packs.converter(args.converter)
+    from gsbsp import modelmap
+    return modelmap
+
+
 def verify(args, tiers):
-    ok, bad = 0, []
+    ok, bad, far = 0, [], 0.0
+    modelmap = None if args.out else generator(args)
     for source, name, stem in props(args.only):
         here = os.path.join(MODELS, source, name)
         dest = os.path.join(args.out, "model-library", source, name) if args.out else here
+        src = os.path.join(here, stem + ".glb")
+        if modelmap and source == "own" and modelmap._stale(src, True):
+            bad.append("%s/%s: the generator would rewrite this glb" % (source, stem))
+        doc = read_glb(src)[0]
         for t in tiers:
             path = os.path.join(dest, "%s.%s.gltf" % (stem, t))
             try:
@@ -381,12 +450,26 @@ def verify(args, tiers):
                             raise ValueError("%s is %s" % (i["uri"], img.size))
                 if not g["images"]:
                     raise ValueError("no images")
+                if material_sets(g) != material_sets(doc):
+                    raise ValueError("the .glb draws other sets than this tier: run build")
+                for m in g["materials"]:
+                    x = m.get("extras", {})
+                    if "gs_colour" in x:
+                        factor = np.array(m["pbrMetallicRoughness"]["baseColorFactor"][:3])
+                        lib = args.pbr or LIB
+                        d = darker(x["gs_colour"], factor * mean(x["gs_set"], "albedo", t, lib))
+                        far = max(far, d)
+                        if d > SLACK + 2:  # a resized tier's mean moves a level or two
+                            raise ValueError("%s is %d levels off its colour" % (m.get("name"), d))
                 ok += 1
             except Exception as e:
                 bad.append("%s/%s %s: %s" % (source, stem, t, e))
     for line in bad[:20]:
         print("rebake: " + line)
-    print("rebake verify: %d tier files ok, %d bad" % (ok, len(bad)))
+    print("rebake verify: %d tier files ok, %d bad, colour within %.1f levels" % (ok, len(bad), far))
+    if not args.out and not args.only:
+        packs.converter(args.converter)
+        bad += packs.check()
     sys.exit(1 if bad else 0)
 
 
@@ -410,6 +493,7 @@ def main():
     ap.add_argument("--tiers", default="512,2k")
     ap.add_argument("--only")
     ap.add_argument("--out", help="write outside the repository (4k, 8k)")
+    ap.add_argument("--converter", default=os.path.join(ROOT, "..", "gs-map-convert"))
     ap.add_argument("--pbr", help="folder with <set>/<tier>/*.webp (tiers.py build --out)")
     args = ap.parse_args()
     tiers = args.tiers.split(",")
