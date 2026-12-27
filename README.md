@@ -55,6 +55,21 @@ python3 tools/packs.py build --full --out /path/outside/the/repo --import --godo
 python3 tools/packs.py scan --family /path/to/the/repos   # refresh games/*.json from the map manifests
 ```
 
+## Texture tiers
+
+| Setting (value) | Folder | Size | Stored here |
+| --- | --- | --- | --- |
+| Low (0) | `512` | 512 px | yes |
+| Medium (1) | `1k` | 1024 px | yes |
+| High (2) | `2k` | 2048 px | yes |
+| Very High (4) | `4k` | 4096 px | no, build it |
+| Ultra (3) | `8k` | 8192 px | no, build it |
+
+- A surface tier is `pbr-library/<set>/<folder>/`. A model tier is `<stem>.<folder>.gltf` beside `<stem>.gltf` (the 1k).
+- A tier exists only where the source has a native file at least that large; nothing is upscaled.
+- `python3 tools/tiers.py build --out DIR` (surfaces) and `models --out DIR` (Poly Haven models) fetch and build;
+  `verify --out DIR` checks real detail. Downloads are pinned in `tools/tiers.lock.tsv`.
+
 ## How a game should load them
 
 1. Try its own pack (`--game <name>`): only what its maps use.
