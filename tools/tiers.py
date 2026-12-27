@@ -3,6 +3,7 @@
 
   tiers.py build --out DIR [--tiers 512,2k] [--only ID,...] [--jobs N] [--keep-sources]
   tiers.py models --out DIR [--tiers 512,2k] [--only NAME,...]    the same tiers of the Poly Haven models
+  tiers.py sketchfab --out DIR --originals DIR [--token-file F] [--tiers 512,2k] [--only UID,...]    the Sketchfab models
   tiers.py verify --out DIR [--models] [--tier 4k] [--jobs N]     native size and new detail against an upscale of the tier below
   tiers.py derive                                      the repository tiers of the DERIVED sets
   tiers.py catalogue                                   add catalogue.tsv rows for tiers found in pbr-library/
@@ -14,6 +15,12 @@ from the repository's own 2k, or from the native 2k when it has none.
 
 A model tier is `<name>.<tier>.gltf` beside `<name>.gltf` (the 1k): the same .bin, the images of that size. `models`
 writes them under DIR/models/<name>/, laid out as in model-library/polyhaven/<name>/.
+
+`sketchfab` swaps the textures of a model's `model.glb` (the 1k) for larger or smaller ones: `model.<tier>.gltf`, the
+geometry and materials of the glb in `model.mesh.bin`, the images under `tex/`, written to DIR/model-library/sketchfab/<uid>/.
+Larger images come from the author's original upload (`--originals DIR/<uid>/gltf.zip`, downloaded with the token when
+missing), only after the model's current page still has the catalogue's licence. An image is never made larger than its
+original; a tier with no new detail over the one below is not written.
 """
 import argparse, csv, hashlib, io, json, os, sys, time, urllib.request, zipfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -468,6 +475,235 @@ def model_verify(job):
     return row
 
 
+SKETCHFAB = os.path.join(ROOT, "model-library", "sketchfab")
+SLUGS = {"CC0-1.0": "cc0", "CC-BY-4.0": "by"}  # catalogue licence -> the licence slug of Sketchfab's API
+MATCH = 8.0  # largest mean difference (of 255, at 64 px) for an original image to be the source of one in the glb
+
+
+def sketchfab_rows():
+    return {r["path"].split("/")[2]: r for r in catalogue_rows()[1] if r["path"].startswith("model-library/sketchfab/")}
+
+
+def sketchfab_original(uid, licence, originals, token):
+    """The path of a model's original glTF zip, downloaded when missing; "" with the reason when it may not be."""
+    import urllib.error
+    path = os.path.join(originals, uid, "gltf.zip")
+    if os.path.isfile(path):
+        return path, ""
+    if not token:
+        return "", "no original and no --token-file"
+
+    def get(url, auth):
+        for attempt in range(8):
+            try:
+                head = {"User-Agent": "texture-fetch"}
+                if auth:
+                    head["Authorization"] = "Token " + token
+                with urllib.request.urlopen(urllib.request.Request(url, headers=head), timeout=900) as r:
+                    return r.read()
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or attempt == 7:
+                    raise
+                time.sleep(60)
+
+    api = "https://api.sketchfab.com/v3/models/%s" % uid
+    now = (json.loads(get(api, False)).get("license") or {}).get("slug")
+    if now != SLUGS.get(licence):
+        return "", "licence on the page is %s, catalogue says %s" % (now, licence)
+    info = json.loads(get(api + "/download", True)).get("gltf")
+    if not info:
+        return "", "no glTF download"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "wb") as f:
+        f.write(get(info["url"], False))
+    os.replace(path + ".tmp", path)
+    return path, ""
+
+
+def glb_parts(path):
+    """(document, binary chunk) of a .glb."""
+    with open(path, "rb") as f:
+        b = f.read()
+    n = int.from_bytes(b[12:16], "little")
+    return json.loads(b[20:20 + n]), b[28 + n:]
+
+
+def without_images(doc, blob):
+    """The glb's buffer without its image views, and the document's views renumbered to match."""
+    gone = {i["bufferView"] for i in doc.get("images", []) if "bufferView" in i}
+    out, views, moved = bytearray(), [], {}
+    for i, v in enumerate(doc.get("bufferViews", [])):
+        if i in gone:
+            continue
+        out += b"\0" * (-len(out) % 4)
+        start = v.get("byteOffset", 0)
+        moved[i] = len(views)
+        views.append(dict(v, byteOffset=len(out)))
+        out += blob[start:start + v["byteLength"]]
+
+    def walk(x):
+        if isinstance(x, dict):
+            return {k: moved[v] if k == "bufferView" else walk(v) for k, v in x.items()}
+        return [walk(v) for v in x] if isinstance(x, list) else x
+
+    doc = walk({k: v for k, v in doc.items() if k not in ("images", "bufferViews", "buffers")})
+    doc["bufferViews"] = views
+    doc["buffers"] = [{"uri": "model.mesh.bin", "byteLength": len(out)}]
+    return doc, bytes(out)
+
+
+def thumb(img):
+    import numpy as np
+    from PIL import Image
+    # all four channels, each shrunk on its own: white grey+alpha maps differ only in alpha
+    return np.stack([np.asarray(band.resize((64, 64), Image.BOX), np.float32) for band in img.convert("RGBA").split()], 2)
+
+
+def original_of(current, originals):
+    """Index of the original that `current` is a copy of, or None. Thumbnails only shortlist: flat normal maps of
+    different parts look alike at 64 px, so the choice is made at the copy's own size, and the winner must explain it."""
+    import numpy as np
+    from PIL import Image
+
+    def rgba(x):
+        x = x.convert("RGBA")
+        if x.size != current.size:
+            x = Image.merge("RGBA", [band.resize(current.size, Image.BOX) for band in x.split()])
+        return np.asarray(x, np.float32)
+
+    t = thumb(current)
+    near = [k for k, (a, img) in enumerate(originals)
+            if abs(img.width * current.height - img.height * current.width) <= current.width
+            and float(np.abs(t - a).mean()) <= MATCH]
+    if not near:
+        return None
+    mine = rgba(current)
+    off, _, k = min((float(np.abs(mine - rgba(originals[k][1])).mean()), -max(originals[k][1].size), k) for k in near)
+    return k if off <= max(1.5, 0.6 * float(np.abs(mine - mine.mean((0, 1))).mean())) else None
+
+
+def sketchfab_build(job):
+    """One Sketchfab model: `model.<tier>.gltf` for every tier whose images differ from the 1k with real detail."""
+    uid, licence, tiers, out, originals, token = job
+    got, notes = {}, []
+    try:
+        import numpy as np
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = None
+        doc, blob = glb_parts(os.path.join(SKETCHFAB, uid, "model.glb"))
+        current = []
+        for im in doc.get("images", []):
+            v = doc["bufferViews"][im["bufferView"]]
+            start = v.get("byteOffset", 0)
+            current.append(Image.open(io.BytesIO(blob[start:start + v["byteLength"]])))
+        if not current:
+            return uid, got, ["sketchfab/%s\tno textures" % uid]
+        sources = [None] * len(current)
+        if any(SIDES[t] > 1024 for t in tiers):
+            path, why = sketchfab_original(uid, licence, originals, token)
+            if not path:
+                notes.append("sketchfab/%s\t%s" % (uid, why))
+            else:
+                with open(path, "rb") as f:
+                    data = f.read()
+                got[("sketchfab-" + uid, "source", "gltf.zip")] = {
+                    "set": "sketchfab-" + uid, "res": "source", "map": "gltf.zip", "bytes": len(data),
+                    "url": "https://api.sketchfab.com/v3/models/%s/download" % uid,
+                    "sha256": hashlib.sha256(data).hexdigest()}
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    named = [n for n in z.namelist() if n.lower().endswith((".png", ".jpg", ".jpeg", ".tga", ".webp"))]
+                    orig = []
+                    for n in named:
+                        img = Image.open(io.BytesIO(z.read(n)))
+                        img.load()
+                        orig.append((thumb(img), img))
+                for i, c in enumerate(current):
+                    k = original_of(c, orig)
+                    if k is None:
+                        notes.append("sketchfab/%s\timage %d has no original" % (uid, i))
+                    else:
+                        sources[i] = orig[k][1]
+        mesh_doc, mesh = without_images(doc, blob)
+        folder = os.path.join(out, "model-library", "sketchfab", uid)
+        below = {}  # image index -> the image of the last tier written
+        for t in sorted(tiers, key=SIDES.get):
+            side, images, real = SIDES[t], [], False
+            for i, c in enumerate(current):
+                src = sources[i] if side > 1024 and sources[i] is not None else c
+                k = min(1.0, side / max(src.size))
+                size = (max(1, round(src.width * k)), max(1, round(src.height * k)))
+                if side > 1024 and max(size) <= max(c.size):
+                    src, size = c, c.size
+                mode = "RGBA" if src.mode in ("RGBA", "LA", "PA", "P") else "RGB"
+                img = src.convert(mode)
+                if mode == "RGBA" and img.getextrema()[3][0] == 255:
+                    img = img.convert("RGB")
+                if img.size != size:
+                    # band by band: a plain RGBA resize weights colour by alpha and blacks out texels whose alpha is data
+                    img = Image.merge(img.mode, [band.resize(size, Image.LANCZOS) for band in img.split()])
+                images.append(img)
+                low = max(below.get(i, c), c, key=lambda x: max(x.size))  # a tier must beat the 1k copy, not the 512
+                if side > 1024 and max(img.size) > max(low.size):
+                    r, sharp = detail(img, low)
+                    real = real or (r >= MIN_RESIDUAL and sharp >= MIN_SHARPER)
+            if side < 1024 and all(x.size == c.size for x, c in zip(images, current)):
+                continue
+            if side > 1024 and not real:
+                continue
+            below = dict(enumerate(images))
+            os.makedirs(os.path.join(folder, "tex"), exist_ok=True)
+            with open(os.path.join(folder, "model.mesh.bin"), "wb") as f:
+                f.write(mesh)
+            named = []
+            for i, img in enumerate(images):
+                png = img.mode == "RGBA"
+                uri = "tex/image%d.%s.%s" % (i, t, "png" if png else "jpg")
+                # 4:4:4: half-size chroma ruins maps whose channels are data (normals, packed roughness)
+                img.save(os.path.join(folder, uri), **({} if png else {"quality": QUALITY, "subsampling": 0}))
+                named.append(dict({k: v for k, v in doc["images"][i].items() if k not in ("bufferView", "mimeType")},
+                                  uri=uri))
+            with open(os.path.join(folder, "model.%s.gltf" % t), "w", encoding="utf-8") as f:
+                json.dump(dict(mesh_doc, images=named), f, separators=(",", ":"))
+    except Exception as e:
+        notes.append("sketchfab/%s\tERROR %s: %s" % (uid, type(e).__name__, e))
+    return uid, got, notes
+
+
+def sketchfab(args):
+    out = os.path.abspath(args.out)
+    if out == ROOT or out.startswith(ROOT + os.sep):
+        sys.exit("tiers: --out must be outside the repository")
+    token = ""
+    if args.token_file:
+        with open(args.token_file) as f:
+            token = f.read().strip()
+    rows, pins = sketchfab_rows(), read_lock(args.lock)
+    tiers = args.tiers.split(",")
+    if [t for t in tiers if t not in ("512", "2k", "4k")]:
+        sys.exit("tiers: sketchfab tiers are 512,2k,4k")
+    only = args.only.split(",") if args.only else sorted(rows)
+    jobs = [(u, rows[u]["licence"], tiers, out, os.path.abspath(args.originals), token) for u in only]
+    notes = []
+    with ProcessPoolExecutor(args.jobs) as pool:
+        for f in as_completed([pool.submit(sketchfab_build, j) for j in jobs]):
+            _, got, said = f.result()
+            for key, row in got.items():
+                pin = pins.get(key)
+                if pin and pin["sha256"] != row["sha256"]:
+                    said.append("%s\tERROR original changed, sha256 %s, pinned %s" % (key[0], row["sha256"], pin["sha256"]))
+                pins.setdefault(key, row)
+            notes += said
+            for line in said:
+                print(line, flush=True)
+    write_lock(args.lock, pins)
+    have = {t: sum(os.path.isfile(os.path.join(out, "model-library", "sketchfab", u, "model.%s.gltf" % t)) for u in only)
+            for t in tiers}
+    errors = [x for x in notes if "\tERROR " in x]
+    print("tiers: sketchfab: %d models, %s; %d notes, %d errors" % (
+        len(only), " ".join("%s=%d" % i for i in have.items()), len(notes), len(errors)))
+    sys.exit(1 if errors else 0)
+
+
 def detail(high, low):
     """(mean difference of `high` from `low` upscaled to it, high-pass energy of `high` over that of the upscale)."""
     import numpy as np
@@ -573,17 +809,22 @@ def main():
     m.add_argument("--tiers", default="512,2k")
     m.add_argument("--keep-sources", action="store_true")
     m.add_argument("--lock", default=LOCK)
+    k = sub.add_parser("sketchfab")
+    k.add_argument("--tiers", default="512,2k")
+    k.add_argument("--originals", required=True)
+    k.add_argument("--token-file", default="")
+    k.add_argument("--lock", default=LOCK)
     v = sub.add_parser("verify")
     v.add_argument("--models", action="store_true")
     v.add_argument("--tier", default="4k", choices=["1k", "2k", "4k", "8k"])
-    for s in (b, m, v):
+    for s in (b, m, k, v):
         s.add_argument("--out", required=True)
         s.add_argument("--only")
         s.add_argument("--jobs", type=int, default=4)
     sub.add_parser("catalogue")
     sub.add_parser("derive")
     args = p.parse_args()
-    {"build": build, "models": models, "verify": verify, "catalogue": add_catalogue, "derive": derive}[args.cmd](args)
+    {"build": build, "models": models, "sketchfab": sketchfab, "verify": verify, "catalogue": add_catalogue, "derive": derive}[args.cmd](args)
 
 
 if __name__ == "__main__":

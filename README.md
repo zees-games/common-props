@@ -33,14 +33,14 @@ Source bytes, before import and compression (`packs.py sizes [--tier T]`). Files
 
 | Pack | Files | 1k MB | Of full | 512 MB | 2k MB |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| airdrift | 4066 | 1481 | 41% | 1670 | 3848 |
-| fatal-contact | 6002 | 2820 | 78% | 3048 | 5577 |
-| hide-n-seek | 1220 | 408 | 11% | 453 | 1226 |
-| lam | 2134 | 799 | 22% | 902 | 2538 |
-| mg-wipeout | 1373 | 450 | 13% | 498 | 1280 |
-| playlot | 3756 | 1328 | 37% | 1503 | 3994 |
-| zombie-zone | 4896 | 1779 | 49% | 2001 | 5179 |
-| full | 7539 | 3595 | 100% | 3859 | 6678 |
+| airdrift | 4066 | 1484 | 41% | 1703 | 3981 |
+| fatal-contact | 6002 | 2822 | 79% | 3121 | 5964 |
+| hide-n-seek | 1220 | 410 | 11% | 478 | 1339 |
+| lam | 2134 | 799 | 22% | 942 | 2797 |
+| mg-wipeout | 1373 | 451 | 13% | 507 | 1323 |
+| playlot | 3756 | 1326 | 37% | 1537 | 4182 |
+| zombie-zone | 4896 | 1777 | 49% | 2046 | 5406 |
+| full | 7539 | 3593 | 100% | 3955 | 7262 |
 
 ## Building packs
 
@@ -70,6 +70,12 @@ python3 tools/packs.py scan --family /path/to/the/repos   # refresh games/*.json
 - `python3 tools/tiers.py build --out DIR` (surfaces) and `models --out DIR` (Poly Haven models) fetch and build;
   `verify --out DIR` checks real detail. Downloads are pinned in `tools/tiers.lock.tsv`.
 
+### Sketchfab models
+
+- `python3 tools/tiers.py sketchfab --out DIR --originals DIR2 --token-file F` downloads each original and writes
+  `model.<tier>.gltf`, `model.mesh.bin` and `tex/` beside `model.glb` (the 1k). 512 and 2k are committed, 4k is not.
+- 69 of 87 originals have textures larger than the glb's: 65 have a 2k tier, 21 a 4k tier. The rest stay at one level.
+
 ### Generated props (own, dotmap)
 
 | What | How |
@@ -86,7 +92,9 @@ python3 tools/packs.py scan --family /path/to/the/repos   # refresh games/*.json
   tier with the original colour (sRGB levels).
 - `build` marks every `own/` glb with the gs-map-convert generator's version, so the generator leaves it alone. After
   that version changes, run `build` again: `verify` fails on a glb the generator would rewrite or did rewrite.
-- A tiered pack stores `pbr-library/` as `pbr/` and rewrites the glTF paths. 4k and 8k cannot be packed yet.
+- A tiered pack stores `pbr-library/` as `pbr/` and rewrites the glTF paths.
+- 4k is packed with `packs.py --extra DIR build ... --tier 4k`, where DIR holds the uncommitted 4k files laid out as
+  this repository. 8k is not packed.
 
 ## How a game should load them
 

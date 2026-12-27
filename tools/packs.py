@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Per-game packs from this repository.
 
+  packs.py --extra DIR ...            also read DIR, laid out like the repository: the tiers kept outside it (4k)
   packs.py sizes [--tier T]           size of every game's pack against the whole set
-  packs.py build --game NAME --out DIR [--tier T] [--dry-run] [--import]
-  packs.py build --full --out DIR [--tier T] [--dry-run] [--import]
+  packs.py build --game NAME --out DIR [--tier T] [--dry-run] [--import | --raw]
+  packs.py build --full --out DIR [--tier T] [--dry-run] [--import | --raw]
   packs.py verify                     every file a packed model refers to is in its pack, per game and tier
   packs.py scan --family DIR          refresh games/*.json from the *-maps repositories under DIR
 
 `build` makes a Godot project folder per pack (files laid out as GSMapStore reads them: pbr/, models/, sounds/) with
-VRAM-compressed import markers, licence.json and credits.json. The full pack also gets groups.json with one download
+VRAM-compressed import markers (--raw: none, for a source-bytes publish), licence.json and credits.json. The full pack also gets groups.json with one download
 group `game-<name>` per game. Nothing is published.
 
-A tier (512, 1k, 2k; default 1k) pack holds what the maps name (the 1k models and the listed sets) and, for another
+A tier (512, 1k, 2k, or 4k with --extra; default 1k) pack holds what the maps name (the 1k models and the listed sets) and, for another
 tier, each model's `<stem>.<tier>.gltf` with what it draws and the listed sets at that tier. Other tiers stay out.
 In the pack `pbr-library/` is `pbr/`, so the tier glTFs' image paths are rewritten. The slicing and licence code is gs-map-convert's (gsbsp.storepack).
 """
@@ -22,8 +23,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAMES = {"airdrift": ["airdrift-maps"], "fatal-contact": ["fc-dm-maps", "fc-surf-dm-maps"], "playlot": ["playlot-maps"],
          "zombie-zone": ["zombie-zone-maps"], "mg-wipeout": ["mg-wipeout-maps"], "hide-n-seek": ["hide-n-seek-maps"],
          "lam": ["lam-maps"]}
-TIERS = ("512", "1k", "2k")  # the tiers in the repository; 4k is built outside it (tiers.py, rebake.py)
-VARIANT = re.compile(r"[._](512|2k)\.(gltf|jpg|jpeg|png|webp)$")
+TIERS = ("512", "1k", "2k", "4k")  # 4k is built outside the repository (tiers.py, rebake.py) and read through --extra
+EXTRA = ""
+VARIANT = re.compile(r"[._](512|2k|4k)\.(gltf|jpg|jpeg|png|webp)$")
 SCAN_SKIP = {".git", ".stores", "model-library", "pbr-library", "dist", ".godot", "textures", "screenshots", "node_modules"}
 sp = None
 
@@ -36,6 +38,12 @@ def converter(path):
     sys.dont_write_bytecode = True
     from gsbsp import storepack
     sp = storepack
+
+
+def real(rel):
+    """Where a repository path is read from: the --extra folder when it holds it."""
+    p = os.path.join(EXTRA, rel)
+    return p if EXTRA and os.path.exists(p) else os.path.join(ROOT, rel)
 
 
 def catalogue():
@@ -79,26 +87,34 @@ def packed(uri):
 
 
 def set_files(sid, tier):
-    base = os.path.join(ROOT, "pbr-library", sid, tier)
+    base = real("pbr-library/%s/%s" % (sid, tier))
     return [("pbr-library/%s/%s/%s" % (sid, tier, n), "pbr/%s/%s/%s" % (sid, tier, n)) for n in sorted(os.listdir(base))]
+
+
+def chain(tier):
+    """The tiers to try for [param tier], best first: a file with no 4k of its own gives its 2k."""
+    return ["4k", "2k"] if tier == "4k" else [tier]
 
 
 def item_files(item, tier="1k"):
     """[(path in this repository, path in the pack)] of one item at a tier."""
     if item[0] == "p":
         out = set_files(item[1], item[2])
-        if tier != item[2] and os.path.isdir(os.path.join(ROOT, "pbr-library", item[1], tier)):
-            out += set_files(item[1], tier)
+        best = next((t for t in chain(tier) if os.path.isdir(real("pbr-library/%s/%s" % (item[1], t)))), "")
+        if best and best != item[2]:
+            out += set_files(item[1], best)
         return out
     store = os.path.join(ROOT, "model-library")
     out = []
+    stem = os.path.splitext(item[1])[0]
+    tier = next((t for t in chain(tier) if os.path.isfile(real("model-library/%s.%s.gltf" % (stem, t)))), "1k")
     for f in sp._model_files(store, item[1]):
         v = VARIANT.search(f)
         if not v or v.group(1) == tier:
             out.append(("model-library/" + f, "models/" + f))
     variant = "%s.%s.gltf" % (os.path.splitext(item[1])[0], tier)
-    if tier != "1k" and os.path.isfile(os.path.join(store, variant)):
-        for u in [posixpath.basename(variant)] + refs(os.path.join(store, variant)):
+    if tier != "1k" and os.path.isfile(real("model-library/" + variant)):
+        for u in [posixpath.basename(variant)] + refs(real("model-library/" + variant)):
             src = posixpath.normpath(posixpath.join("model-library", posixpath.dirname(variant), u))
             out.append((src, packed(src) if src.startswith("pbr-library/") else "models/" + src[len("model-library/"):]))
     return out
@@ -120,7 +136,7 @@ def missing(files):
     out = []
     for dst, src in sorted(files.items()):
         if dst.endswith((".gltf", ".glb")):
-            for u in refs(os.path.join(ROOT, src)):
+            for u in refs(real(src)):
                 if posixpath.normpath(posixpath.join(posixpath.dirname(dst), packed(u))) not in files:
                     out.append("%s: %s is not in the pack" % (dst, u))
     return out
@@ -129,7 +145,7 @@ def missing(files):
 def check():
     """Every pack at every tier; returns the missing references."""
     every, bad = games(), []
-    for tier in TIERS:
+    for tier in [t for t in TIERS if EXTRA or t != "4k"]:
         specs = [("full", union(every.values(), tier))] + [(n, listing(s, tier)) for n, s in every.items()]
         found = []
         for name, files in specs:
@@ -144,7 +160,7 @@ def check():
 
 
 def size(paths):
-    return sum(os.path.getsize(os.path.join(ROOT, p)) for p in set(paths))
+    return sum(os.path.getsize(real(p)) for p in set(paths))
 
 
 def union(specs, tier="1k"):
@@ -169,6 +185,18 @@ def sizes(tier="1k"):
         n = size(files.values())
         print("%-14s %6d %9.1f %6.0f%%" % (name, len(files), n / 1e6, 100.0 * n / total))
     print("%-14s %6d %9.1f %6.0f%%" % ("full", len(full), total / 1e6, 100))
+
+
+def pbr_library(out, sets):
+    """The folder the slicer reads sets from: the repository's, or one of links when some tiers come from --extra."""
+    if not EXTRA:
+        return os.path.join(ROOT, "pbr-library")
+    lib = os.path.join(out, "lib")
+    for sid, tier in sets:
+        os.makedirs(os.path.join(lib, sid), exist_ok=True)
+        if not os.path.islink(os.path.join(lib, sid, tier)):
+            os.symlink(real("pbr-library/%s/%s" % (sid, tier)), os.path.join(lib, sid, tier))
+    return lib
 
 
 def build(args):
@@ -213,7 +241,7 @@ def build(args):
                 doc["licence"]["textures"].append(dict({k: row[k] for k in ("licence", "author", "url")},
                                                        kind="pbr", file="pbr/" + sid, tier=tier))
     owners = {}
-    out_files = sp.slice_for([doc], os.path.join(ROOT, "pbr-library"), os.path.join(ROOT, "model-library"), dest,
+    out_files = sp.slice_for([doc], pbr_library(out, sets), os.path.join(ROOT, "model-library"), dest,
                              credits=False, owners=owners)
     rows = sp.rows_of([doc])
     for rel in sorted(set(out_files) - set(files)):  # other tiers the slicer took with a model's folder
@@ -228,7 +256,7 @@ def build(args):
             continue
         to = os.path.join(dest, rel)
         os.makedirs(os.path.dirname(to), exist_ok=True)
-        shutil.copyfile(os.path.join(ROOT, files[rel]), to)
+        shutil.copyfile(real(files[rel]), to)
         if rel.endswith(".gltf"):
             with open(to, encoding="utf-8") as f:
                 text = packed(f.read())
@@ -260,6 +288,11 @@ def build(args):
         out_files.append("groups.json")
         owners["groups.json"] = ("s", "groups.json")
         rows[("s", "groups.json")] = sp.TOOL_ENTRY | {"url": "https://github.com/zees-games/common-props"}
+    if args.raw:  # published byte for byte (publisher --raw): a marker without its import would make load() fail first
+        for d, _, fs in os.walk(dest):
+            for f in fs:
+                if f.endswith(".import"):
+                    os.remove(os.path.join(d, f))
     with open(os.path.join(out, "project.godot"), "w") as f:
         f.write(sp.PROJECT)
     if args.imp:
@@ -315,6 +348,7 @@ def scan(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--converter", default=os.path.join(ROOT, "..", "gs-map-convert"))
+    p.add_argument("--extra", default="", help="folder laid out like the repository with tiers kept outside it (4k)")
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
     which = b.add_mutually_exclusive_group(required=True)
@@ -322,7 +356,9 @@ def main():
     which.add_argument("--full", action="store_true")
     b.add_argument("--out")
     b.add_argument("--dry-run", action="store_true")
-    b.add_argument("--import", dest="imp", action="store_true")
+    how = b.add_mutually_exclusive_group()
+    how.add_argument("--import", dest="imp", action="store_true")
+    how.add_argument("--raw", action="store_true", help="source files only, for a publisher run with --raw")
     b.add_argument("--godot", default="godot")
     b.add_argument("--tier", default="1k", choices=TIERS)
     sub.add_parser("sizes").add_argument("--tier", default="1k", choices=TIERS)
@@ -332,6 +368,10 @@ def main():
     args = p.parse_args()
     if args.cmd == "build" and not args.dry_run and not args.out:
         p.error("build needs --out (or --dry-run)")
+    global EXTRA
+    EXTRA = os.path.abspath(args.extra) if args.extra else ""
+    if getattr(args, "tier", "") == "4k" and not EXTRA:
+        p.error("4k needs --extra")
     converter(args.converter)
     {"sizes": lambda: sizes(args.tier), "build": lambda: build(args), "scan": lambda: scan(args),
      "verify": lambda: sys.exit(1 if check() else 0)}[args.cmd]()
