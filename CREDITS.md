@@ -1,0 +1,217 @@
+Authors of everything in this repository. Each file's own row is in [catalogue.tsv](catalogue.tsv).
+
+## Attribution required (CC-BY)
+
+- AK STUDIO, CC-BY-4.0: <https://sketchfab.com/3d-models/none-af2f07d06f6349158c1d24d87f5ceb95>
+- Aleksey Kozhemyakin, CC-BY-4.0: <https://sketchfab.com/3d-models/none-9c78bf2e37bb44a98a25db07ce749487>
+- AllQuad, CC-BY-4.0: <https://sketchfab.com/3d-models/none-e9832f38484f4f85b3f9081b51fa3799>
+- Arsen Ismailov, CC-BY-4.0: <https://sketchfab.com/3d-models/none-96f1e7a248a44137b5943c0fb57c36a8>
+- Avadhoot, CC-BY-4.0: <https://sketchfab.com/3d-models/none-3b631c600dd3454284958699bde08222>
+- Berk Gedik, CC-BY-4.0: <https://sketchfab.com/3d-models/none-01a5b64427984632bb44242da3813bb1>
+- Berk Gedik, CC-BY-4.0: <https://sketchfab.com/3d-models/none-1053729ad9d24d71a578622251f76deb>
+- Berk Gedik, CC-BY-4.0: <https://sketchfab.com/3d-models/none-aaa6d521741944359a6b5a6b67a0bee7>
+- Blender3D, CC-BY-4.0: <https://sketchfab.com/3d-models/none-448e57880fa744e19e18604e42d64cf3>
+- Brainsick Games, CC-BY-4.0: <https://sketchfab.com/3d-models/none-96534b56f0d9487db08f00f1f9301fa1>
+- Brainsick Games, CC-BY-4.0: <https://sketchfab.com/3d-models/none-e786b75a860c45c69590403504956a9a>
+- Colin.Greenall, CC-BY-4.0: <https://sketchfab.com/3d-models/none-093e5b05faa947729b1be24c013e563b>
+- Coozy, CC-BY-4.0: <https://sketchfab.com/3d-models/none-e53a5ef2faf84edcaddf49d4d27f366c>
+- Daniel, CC-BY-4.0: <https://sketchfab.com/3d-models/none-9d9ce79d3ae040619e96d5b22c7de1a6>
+- Derek Flanagan, CC-BY-4.0: <https://sketchfab.com/3d-models/none-fe35acda3a5245da8459d1a062e28190>
+- DiggenDigga, CC-BY-4.0: <https://sketchfab.com/3d-models/none-afed9756ba974d1395a336124ff326fd>
+- EXHALE, CC-BY-4.0: <https://sketchfab.com/3d-models/none-b0d0304c927b450d904163fa43978519>
+- Elasta Kristya, CC-BY-4.0: <https://sketchfab.com/3d-models/none-caa4515e36444e4c8c100296463e83c1>
+- Evan Petrov, CC-BY-4.0: <https://sketchfab.com/3d-models/none-8e13a866ee184bed95bb5b59ddee62cd>
+- Fantom Matter, CC-BY-4.0: <https://sketchfab.com/3d-models/none-5af99db17fb645bba7e55ace9e7b6b34>
+- FlukierJupiter, CC-BY-4.0: <https://sketchfab.com/3d-models/none-0dc1c7d6cbab4d74bef7c4f82abf2caf>
+- FordVFX, CC-BY-4.0: <https://sketchfab.com/3d-models/none-003b00c7cdd348888296b85c40275a50>
+- G4AGamingLabs, CC-BY-4.0: <https://sketchfab.com/3d-models/none-593800671c8e45eca93b8b7c765c0f77>
+- Gherson, CC-BY-4.0: <https://sketchfab.com/3d-models/none-a8d7fe770fcf40ba8e257f5c73d2d55b>
+- HASSAN, CC-BY-4.0: <https://sketchfab.com/3d-models/none-8726b6c219a54ed585e096f267c2a35e>
+- HippoStance, CC-BY-4.0: <https://sketchfab.com/3d-models/none-132a8ee2af3a40d39d270fbed3d3666c>
+- HippoStance, CC-BY-4.0: <https://sketchfab.com/3d-models/none-504248ed68e3480a807aced6f002b2d5>
+- HippoStance, CC-BY-4.0: <https://sketchfab.com/3d-models/none-ce69014964624fbb808a028e5c55d88b>
+- HusarL, CC-BY-4.0: <https://sketchfab.com/3d-models/none-82797367c2b94fb1981e556577a3c898>
+- Idmenthal, CC-BY-4.0: <https://sketchfab.com/3d-models/none-8df6adc634bd4004894a5e70565dc52a>
+- Jamie McFarlane, CC-BY-4.0: <https://sketchfab.com/3d-models/none-c7b7999b5c3d425bae23e74b669e97d6>
+- Kain Hunter, CC-BY-4.0: <https://sketchfab.com/3d-models/none-f7d34687536a45108fac3bf1a1055ee2>
+- Klinepeter, CC-BY-4.0: <https://sketchfab.com/3d-models/none-96da8f555c594b40a94a04bcdfab8f0b>
+- Libau Media, CC-BY-4.0: <https://sketchfab.com/3d-models/none-1986239266ee44c788fd6effe4055704>
+- Loïc, CC-BY-4.0: <https://sketchfab.com/3d-models/none-5676b179b3b744c0aaae53a3dcea2300>
+- Loïc, CC-BY-4.0: <https://sketchfab.com/3d-models/none-ed00cf5ea92741eab1d9ce1371681618>
+- MaX3Dd, CC-BY-4.0: <https://sketchfab.com/3d-models/none-ddecbe4586594bddb4822a90c0cba222>
+- Mehdi Shahsavan, CC-BY-4.0: <https://sketchfab.com/3d-models/none-82227d60e9484b958feb856a2c8f4d33>
+- Mehdi Shahsavan, CC-BY-4.0: <https://sketchfab.com/3d-models/none-eaaab08eac454e59840fa4818fc55ff3>
+- Mkc, CC-BY-4.0: <https://sketchfab.com/3d-models/none-57be2eaf4d6b4d2980bcee4ccb35f780>
+- Mkc, CC-BY-4.0: <https://sketchfab.com/3d-models/none-63c001e74ff5402fbcf1338479c9c0c5>
+- NoMoreFeelings, CC-BY-4.0: <https://sketchfab.com/3d-models/none-847c174b86e24d868d25217ca2297886>
+- Ole Gunnar Isager, CC-BY-4.0: <https://sketchfab.com/3d-models/none-5f5ccee1514c440887c072fae8e0d699>
+- Raiz, CC-BY-4.0: <https://sketchfab.com/3d-models/none-7602bef4b19742ddabb68a1231414ce1>
+- Renafox, CC-BY-4.0: <https://sketchfab.com/3d-models/none-efc4dfe2c7284a64bc9281eb4f61d402>
+- Rud_H, CC-BY-4.0: <https://sketchfab.com/3d-models/none-845565caed7644148b45d88c4e8987bb>
+- Sebastian Webster, CC-BY-4.0: <https://sketchfab.com/3d-models/none-772f4be391a245f699c54e6cf157c58d>
+- Siberia, CC-BY-4.0: <https://sketchfab.com/3d-models/none-f0742791a0ea432db1f432c24de83867>
+- Siberia, CC-BY-4.0: <https://sketchfab.com/3d-models/none-fae22ece4d764979aafd614ebe09956d>
+- Sousinho, CC-BY-4.0: <https://sketchfab.com/3d-models/none-85b489ac36344ca9af98a78ecffa186f>
+- Sousinho, CC-BY-4.0: <https://sketchfab.com/3d-models/none-b163e81ebaa74397b6ccc4ec7e50722b>
+- TampaJoey, CC-BY-4.0: <https://sketchfab.com/3d-models/none-f2ed9f555ff64eae95b408409cbff602>
+- Teilor Andersen, CC-BY-4.0: <https://sketchfab.com/3d-models/none-d52b9c947f994d528e872f71a1cabba1>
+- The Lister, CC-BY-4.0: <https://sketchfab.com/3d-models/none-6c95897de04143aeb5c75b7630707d27>
+- Tom Seddon, CC-BY-4.0: <https://sketchfab.com/3d-models/none-e938241a182a4229ad48a1fc589e676e>
+- Tytan, CC-BY-4.0: <https://sketchfab.com/3d-models/none-561abc2fc95941609fc7bc6f232895c2>
+- Vilson Pistori, CC-BY-4.0: <https://sketchfab.com/3d-models/none-2aee19db562b4b26a199a81e62760109>
+- Watanuki_San, CC-BY-4.0: <https://sketchfab.com/3d-models/none-a8a6874f62da478f8572554959d3c62e>
+- Wersaus33, CC-BY-4.0: <https://sketchfab.com/3d-models/none-d71ceeb303644e649d09fe8038aa5e47>
+- Wersaus33, CC-BY-4.0: <https://sketchfab.com/3d-models/none-d799c08100974e1ba352fcd646cb0694>
+- Zlat, CC-BY-4.0: <https://sketchfab.com/3d-models/none-a27aa928a6664473a0ebfbe2c7f72b23>
+- artvolodskikh, CC-BY-4.0: <https://sketchfab.com/3d-models/none-a7fefb5dde954c84896949246dde5be6>
+- bazz4r, CC-BY-4.0: <https://sketchfab.com/3d-models/none-3836ff67877248c2a820e6a969984aac>
+- brysew, CC-BY-4.0: <https://sketchfab.com/3d-models/none-35eeb7b37fa9487caf90c1cf6e06f1a5>
+- by__Rx, CC-BY-4.0: <https://sketchfab.com/3d-models/none-da6507928c0c4a5c8776008cdb9f747e>
+- chris_models, CC-BY-4.0: <https://sketchfab.com/3d-models/none-0f5519beb6644e5ea714055382c20d5f>
+- crazyshroomz, CC-BY-4.0: <https://sketchfab.com/3d-models/none-ea1ea4d5847b4550bc58ef4107df6f94>
+- ditovirnantio, CC-BY-4.0: <https://sketchfab.com/3d-models/none-431394ee886141349e187fb8dcc2307a>
+- evolveduk, CC-BY-4.0: <https://sketchfab.com/3d-models/none-6468dd4d3eb240ef902b9057d9913606>
+- evolveduk, CC-BY-4.0: <https://sketchfab.com/3d-models/none-d45218a3fab349e5b1de040f29e7b6f9>
+- grafi, CC-BY-4.0: <https://sketchfab.com/3d-models/none-70a4fdec06c64372ba3a96ae49257ce1>
+- katykate, CC-BY-4.0: <https://sketchfab.com/3d-models/none-a4ca1a1764e841cc9ce9259e699aebd9>
+- kubassa, CC-BY-4.0: <https://sketchfab.com/3d-models/none-61b602b7e959408f9c6c5bf6392bc4b7>
+- neverfollow81, CC-BY-4.0: <https://sketchfab.com/3d-models/none-14e5f136ee154fe783f78f8e38d185c3>
+- poala, CC-BY-4.0: <https://sketchfab.com/3d-models/none-c3fd982e932b4ac6951c58200d08f913>
+- radiator, CC-BY-4.0: <https://sketchfab.com/3d-models/none-9805dabc1d3f4cc1a09367fb5afad980>
+- ryankentpaule, CC-BY-4.0: <https://sketchfab.com/3d-models/none-919854763a7640dc8c72afbfccd3e3ee>
+- sergeilihandristov, CC-BY-4.0: <https://sketchfab.com/3d-models/none-6b2862c241754f5d81690e8664e41091>
+- sujirour, CC-BY-4.0: <https://sketchfab.com/3d-models/none-d141941578044b0f861ca83b36d4c411>
+- thethieme, CC-BY-4.0: <https://sketchfab.com/3d-models/none-675f34f7304e4d92812a41e9750539aa>
+- thethieme, CC-BY-4.0: <https://sketchfab.com/3d-models/none-8a1a2e0263aa401591c1e87d824a79ef>
+- thomas.rynne, CC-BY-4.0: <https://sketchfab.com/3d-models/none-2f109ba713fe455b959e4d79676b5c2d>
+- tuomaspaul, CC-BY-4.0: <https://sketchfab.com/3d-models/none-6b27a5a86dad4d13a6ff02ab5a1dcbce>
+- turtlesomber, CC-BY-4.0: <https://sketchfab.com/3d-models/none-8c984e73fa274c49a444f9991444d542>
+- yryabchenko, CC-BY-4.0: <https://sketchfab.com/3d-models/none-1132fa2850a24917892733566bd68e74>
+- yxungsauce2, CC-BY-4.0: <https://sketchfab.com/3d-models/none-27a114c8a5a7476fb28c54a0177ee6c7>
+
+## Public domain (CC0), with thanks
+
+- Abiyyu Panggalih (Abiyyu_xyz) (1 sources)
+- Adam Nekola (1 sources)
+- Adrian C (1 sources)
+- Alexander Otterbeck, Yann Kervran (1 sources)
+- Alexander Shulha (1 sources)
+- Amal Kumar (43 sources)
+- Amin (2 sources)
+- Aron Łyczek (3 sources)
+- Arrangemonk (1 sources)
+- Benny Weimer (4 sources)
+- Bhargav Kubal (1 sources)
+- Charles Nderitu (1 sources)
+- Charlotte Baglioni (46 sources)
+- Charlotte Baglioni, Dario Barresi (1 sources)
+- Christopher Melani (1 sources)
+- Dairon Sanchez (1 sources)
+- DanKit (1 sources)
+- Dario Barresi (1 sources)
+- Dario Barresi, Charlotte Baglioni (6 sources)
+- Dario Barresi, Dimitrios Savva (8 sources)
+- Dario Barresi, Dimitrios Savva, Rico Cilliers (2 sources)
+- Dario Barresi, Michael Jenkins (1 sources)
+- Dario Barresi, Rico Cilliers (3 sources)
+- Dario Barresi, Rico Cilliers, Charlotte Baglioni (1 sources)
+- Dimitrios Savva (38 sources)
+- Dimitrios Savva, Rico Cilliers (7 sources)
+- Divine (1 sources)
+- Elijah Cragg (1 sources)
+- Ethan Place (3 sources)
+- Fabi_G (1 sources)
+- Fernando Quinn (2 sources)
+- Flo Tasser (1 sources)
+- Fran Calvente (2 sources)
+- Gabriel Radić (3 sources)
+- Galo Benivegna (1 sources)
+- Gamespice (1 sources)
+- Gamespice (generated for map) (1 sources)
+- Gamespice (modelled for map) (31 sources)
+- Garrison Gager, Yann Kervran (1 sources)
+- Georgii Gorbunov (1 sources)
+- Gonçalo Felício (1 sources)
+- Greg Zaal, James Ray Cock (1 sources)
+- Greg Zaal, Jenelle van Heerden (1 sources)
+- Greg Zaal, Jenelle van Heerden, Rico Cilliers (1 sources)
+- Greg Zaal, Rico Cilliers (1 sources)
+- Greg Zaal, Rico Cilliers, Jenelle van Heerden (2 sources)
+- Greg Zaal, Rico Cilliers, Jenelle van Heerden, Dario Barresi (1 sources)
+- Guillaume Monsergent (1 sources)
+- GurJas Studios (1 sources)
+- Hank Kaamura (1 sources)
+- JN_3DPRINTINGNERD (1 sources)
+- Jake Mobley (1 sources)
+- James Ray Cock (31 sources)
+- James Ray Cock, Amal Kumar (1 sources)
+- James Ray Cock, Dario Barresi, Rico Cilliers (2 sources)
+- James Ray Cock, Jenelle van Heerden (2 sources)
+- James Ray Cock, Jurita Burger (1 sources)
+- James Ray Cock, Rico Cilliers, Jurita Burger (1 sources)
+- Jan Martens (2 sources)
+- Jenelle van Heerden (11 sources)
+- Jenelle van Heerden, Dario Barresi (2 sources)
+- Jenelle van Heerden, Dimitrios Savva (2 sources)
+- Jenelle van Heerden, Matterfield (1 sources)
+- Jenelle van Heerden, Rico Cilliers (3 sources)
+- Jenelle van Heerden, Sergej Majboroda (3 sources)
+- Joe Seabuhr (2 sources)
+- John Malcolm (1 sources)
+- Jorge Camacho (2 sources)
+- Josh Dean (4 sources)
+- Juniix (1 sources)
+- Kenney (16 sources)
+- Kirill Sannikov (24 sources)
+- Kless Gyzen (2 sources)
+- Kuutti Siitonen (10 sources)
+- Lennart Demes and contributors (520 sources)
+- Luca B (1 sources)
+- Lucas Sánchez Ros (1 sources)
+- MP (8 sources)
+- Mateusz Sadek (4 sources)
+- Miroslav Turura (1 sources)
+- Monsta3D (1 sources)
+- Mutanzom3D (1 sources)
+- Pacific Penguin (1 sources)
+- Patrik Pangerl (1 sources)
+- PeterM (1 sources)
+- PierreB3D (4 sources)
+- Plat251 (1 sources)
+- Prabhjinder Singh (1 sources)
+- ProgrammerOnCoffee (1 sources)
+- Rahul Chaudhary (3 sources)
+- Rajil Jose Macatangay (2 sources)
+- Raven van de Werken (1 sources)
+- Rico Cilliers (16 sources)
+- Rico Cilliers, Greg Zaal, Jenelle van Heerden (1 sources)
+- Rico Cilliers, Riley Queen (1 sources)
+- Riley Queen (1 sources)
+- Rob Tuytel (74 sources)
+- Rob Tuytel, Dimitrios Savva (3 sources)
+- Rob Tuytel, Rico Cilliers (9 sources)
+- Satyaki Mandal (2 sources)
+- Savva Zakharov (1 sources)
+- Sean Buckley (1 sources)
+- Sebastian Platen (1 sources)
+- Serhii Khromov (1 sources)
+- Slinc (1 sources)
+- Sofia Pahaoja (1 sources)
+- Sơn Nguyễn (1 sources)
+- TMC (generated for dot-map) (1 sources)
+- TMC (generated for gs-map-convert) (1 sources)
+- TMC (modelled for dot-map) (6 sources)
+- TMC (modelled for gs-map) (5 sources)
+- Timothy3D (1 sources)
+- Tina (4 sources)
+- UM JOORIN (2 sources)
+- Ulan Cabanilla (23 sources)
+- Vibrant Nordic (1 sources)
+- Virtual Museums of Małopolska (1 sources)
+- Will Evarts (1 sources)
+- Yann Kervran, Antanas Kep (1 sources)
+- Yann Kervran, James Ray Cock (1 sources)
+- Yann Kervran, Kuutti Siitonen (1 sources)
+- colormass, Rico Cilliers (3 sources)
+- elli moeller (1 sources)
+- eye-candy.xyz (2 sources)
