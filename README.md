@@ -1,8 +1,8 @@
 Shared props for the Gamespice games: models, their textures, the shared map textures and the sounds of props. One copy
 here, instead of one in every maps repository. Asset page: <https://moddingcommunity.com/a/zee-common-props>
 
-> **Quality note:** assets are collected and converted by tools. No pack has been published from this repository yet, and
-> no game reads from it yet.
+> **Quality note:** assets are collected and converted by tools. Four tier packs are published
+> (1.0.0); games use them only when a player has them installed.
 
 ## Layout
 
@@ -41,6 +41,21 @@ Source bytes, before import and compression (`packs.py sizes [--tier T]`). Files
 | playlot | 3756 | 1326 | 37% | 1537 | 4182 |
 | zombie-zone | 4896 | 1777 | 49% | 2046 | 5406 |
 | full | 7539 | 3593 | 100% | 3955 | 7262 |
+
+## Published packs
+
+One raw-file pack per tier, members of the `zee-common-props` collection. Each holds every prop, split into download
+groups `game-<name>`. Nothing is downloaded by default.
+
+| Pack | Version | Files | Size |
+| --- | --- | ---: | ---: |
+| `gamemann/common-props-512` | 1.0.0 | 14923 | 3.7 GiB |
+| `gamemann/common-props-1k` | 1.0.0 | 7542 | 3.3 GiB |
+| `gamemann/common-props-2k` | 1.0.0 | 13325 | 6.8 GiB |
+| `gamemann/common-props-4k` | 1.0.0 | 14802 | 20.3 GiB |
+
+`packs.py build --full --raw --tier T` builds the source folder; gs-cloud `publish_pack.sh publish --raw --no-import
+--kind pack` uploads it. Imported packs are about 5.7 times larger, so textures are decoded at run time.
 
 ## Building packs
 
@@ -96,12 +111,12 @@ python3 tools/packs.py scan --family /path/to/the/repos   # refresh games/*.json
 - 4k is packed with `packs.py --extra DIR build ... --tier 4k`, where DIR holds the uncommitted 4k files laid out as
   this repository. 8k is not packed.
 
-## How a game should load them
+## How a game loads them
 
-1. Try its own pack (`--game <name>`): only what its maps use.
-2. If that pack is unavailable, ask the full pack for the download group `game-<name>` only:
-   `ensure(full_id, version, ["game-<name>"])`. It fetches that game's files and the few ungrouped ones, not everything.
-3. Resolve paths against whichever pack mounted; the two mount under different roots.
+`GSMapStore` (gs-map) mounts the tier that matches `texture_quality` for the game's group:
 
-gs-cloud has no automatic pack-to-pack fallback, so steps 1 to 3 are code in the game or a shared addon (not written yet).
-It stores objects by SHA-256, so files two packs share should download once; this has not been checked on published packs.
+```gdscript
+GSMapStore.tier_pack = {"id": "gamemann/common-props-{tier}", "version": "1.0.0", "group": "game-<name>"}
+```
+
+With `tier_download` false (the default) a tier is used only when all of its group is already on disk. Ultra uses 4k.
