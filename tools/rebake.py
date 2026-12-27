@@ -401,7 +401,9 @@ def build(args, tiers):
                     p = os.path.join(lib, sid, t, part + ".webp")
                     if not os.path.isfile(p):
                         raise ValueError("no %s" % p)
-                    return {"uri": os.path.relpath(p, dest), "mimeType": "image/webp"}
+                    # as from the repository, whatever --out and --pbr are: packs.py --extra reads it in that layout
+                    here = os.path.join(ROOT, "model-library", source, name)
+                    return {"uri": os.path.relpath(os.path.join(LIB, sid, t, part + ".webp"), here), "mimeType": "image/webp"}
 
                 g = textured(out, sets, ref)
                 g["buffers"] = [{"uri": stem + ".bin", "byteLength": len(geometry)}]
@@ -447,7 +449,9 @@ def verify(args, tiers):
                 if size != g["buffers"][0]["byteLength"]:
                     raise ValueError("the .bin is %d bytes" % size)
                 for i in g["images"]:
-                    with Image.open(os.path.join(dest, i["uri"])) as img:
+                    u = i["uri"]
+                    p = os.path.join(args.pbr, u.split("pbr-library/", 1)[1]) if args.pbr and "pbr-library/" in u else os.path.join(dest, u)
+                    with Image.open(p) as img:
                         if max(img.size) != SIDES[t]:
                             raise ValueError("%s is %s" % (i["uri"], img.size))
                 if not g["images"]:

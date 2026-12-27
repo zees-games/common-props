@@ -237,7 +237,7 @@ def build(args):
             sid, tier = p.split("/")[1:3]
             if (sid, tier) not in sets:
                 sets.add((sid, tier))
-                row = cat.get("pbr:%s:%s" % (sid, tier)) or cat["pbr:%s:1k" % sid]
+                row = next(cat[k] for k in ("pbr:%s:%s" % (sid, t) for t in (tier, "1k", "2k", "512")) if k in cat)  # a set's tiers share their licence
                 doc["licence"]["textures"].append(dict({k: row[k] for k in ("licence", "author", "url")},
                                                        kind="pbr", file="pbr/" + sid, tier=tier))
     owners = {}
