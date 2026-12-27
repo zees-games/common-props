@@ -70,6 +70,20 @@ python3 tools/packs.py scan --family /path/to/the/repos   # refresh games/*.json
 - `python3 tools/tiers.py build --out DIR` (surfaces) and `models --out DIR` (Poly Haven models) fetch and build;
   `verify --out DIR` checks real detail. Downloads are pinned in `tools/tiers.lock.tsv`.
 
+### Generated props (own, dotmap)
+
+| What | How |
+| --- | --- |
+| 512, 1k, 2k (committed) | `python3 tools/rebake.py build`, then `rebake.py verify` and `rebake.py catalogue` |
+| 4k, 8k (not committed) | `tiers.py build --tiers 4k --out DIR`, then `rebake.py build --tiers 4k --out DIR2 --pbr DIR` |
+| Neutral white paint set | `python3 tools/tiers.py derive` writes `gs_paint_white` (PaintedPlaster017, brightened) |
+| Built 4k output | staging02: `~/cp-tiers/out/<set>/4k` (surface sets), `~/cp-tiers/rebake4k` (own, dotmap) |
+
+- `rebake.py` draws every opaque material with a CC0 set from `pbr-library`, tinted to its old colour; geometry is unchanged.
+- Re-running keeps the sets already chosen. After changing its rules, restore `model-library/{own,dotmap}` first.
+- The gs-map-convert generator writes the old flat materials: rebake after regenerating.
+- `packs.py` does not yet carry the `pbr-library` textures the 512 and 2k files point to.
+
 ## How a game should load them
 
 1. Try its own pack (`--game <name>`): only what its maps use.

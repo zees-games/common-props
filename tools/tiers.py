@@ -4,6 +4,7 @@
   tiers.py build --out DIR [--tiers 512,2k] [--only ID,...] [--jobs N] [--keep-sources]
   tiers.py models --out DIR [--tiers 512,2k] [--only NAME,...]    the same tiers of the Poly Haven models
   tiers.py verify --out DIR [--models] [--tier 4k] [--jobs N]     native size and new detail against an upscale of the tier below
+  tiers.py derive                                      the repository tiers of the DERIVED sets
   tiers.py catalogue                                   add catalogue.tsv rows for tiers found in pbr-library/
 
 Low 512, Medium 1k, High 2k, Very High 4k, Ultra 8k. DIR must be outside the repository. `build` resumes: a set's tier
@@ -25,6 +26,9 @@ MAPS = ("albedo", "normal", "roughness", "ao")
 ACG = {"albedo": "Color", "normal": "NormalGL", "roughness": "Roughness", "ao": "AmbientOcclusion"}
 PH = {"albedo": "Diffuse", "normal": "nor_gl", "roughness": "Rough", "ao": "AO"}
 QUALITY = 92
+# Sets made here from a pinned one: {set: (source set, linear gain on the albedo)}. A white with surface detail,
+# which no CC0 original is (the snow sets read as marble on a prop). Normal and roughness are the source's.
+DERIVED = {"gs_paint_white": ("PaintedPlaster017", 1.65)}
 # A tier is flagged "weak" when neither albedo nor normal carries detail an upscale of the tier below would not have.
 MIN_RESIDUAL = 1.0  # mean absolute difference from the upscale, of 255
 MIN_SHARPER = 1.3   # high-pass energy of the tier over that of the upscale
@@ -39,7 +43,7 @@ def catalogue_rows():
 def sets():
     """{set id: source} of every PBR set that has a native source to fetch."""
     return {r["id"].split(":")[1]: r["source"] for r in catalogue_rows()[1]
-            if r["kind"] == "pbr" and r["source"] in ("ambientCG", "polyhaven")}
+            if r["kind"] == "pbr" and r["source"] in ("ambientCG", "polyhaven", "derived")}
 
 
 def parts(sid):
@@ -147,6 +151,32 @@ def scaled(img, name, side):
     return img
 
 
+def brighten(img, gain):
+    """sRGB image with its linear light multiplied by `gain`."""
+    lut = []
+    for v in range(256):
+        c = v / 255
+        c = min(1.0, (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4) * gain)
+        lut.append(round(255 * (c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)))
+    return img.convert("RGB").point(lut * 3)
+
+
+def derive(_args):
+    """The repository tiers of the derived sets, from those of their source set."""
+    from PIL import Image
+    for sid, (base, gain) in DERIVED.items():
+        for tier in sorted(os.listdir(os.path.join(LIB, base)), key=SIDES.get):
+            for name in sorted(os.listdir(os.path.join(LIB, base, tier))):
+                src, d = os.path.join(LIB, base, tier, name), os.path.join(LIB, sid, tier)
+                os.makedirs(d, exist_ok=True)
+                if name == "albedo.webp":
+                    save(brighten(Image.open(src), gain), LIB, sid, tier, "albedo")
+                else:
+                    with open(src, "rb") as f, open(os.path.join(d, name), "wb") as g:
+                        g.write(f.read())
+        print("tiers: %s from %s" % (sid, base))
+
+
 def done(out, sid, tier, wanted):
     return all(os.path.isfile(os.path.join(out, sid, tier, m + ".webp")) for m in wanted)
 
@@ -182,7 +212,10 @@ def build_set(job):
             if res == "2k" and "2k" in have:
                 images = {m: Image.open(os.path.join(LIB, sid, "2k", m + ".webp")) for m in wanted}
             else:
-                images = native(sid, source, res, wanted, pins, got, cache)
+                base, gain = DERIVED.get(sid, (sid, 1.0))
+                images = native(base, "ambientCG" if sid in DERIVED else source, res, wanted, pins, got, cache)
+                if sid in DERIVED and "albedo" in images:
+                    images["albedo"] = brighten(images["albedo"], gain)
             lost = [m for m in wanted if m not in images or max(images[m].size) < SIDES[res]]
             if lost:
                 notes.append("%s\tno native %s: %s" % (sid, res, ",".join(lost)))
@@ -212,7 +245,7 @@ def build(args):
     every = sets()
     only = args.only.split(",") if args.only else sorted(every)
     pins = read_lock(args.lock)
-    jobs = [(s, every[s], tiers, out, {k: v for k, v in pins.items() if k[0] == s}, args.keep_sources) for s in only]
+    jobs = [(s, every[s], tiers, out, {k: v for k, v in pins.items() if k[0] == DERIVED.get(s, (s,))[0]}, args.keep_sources) for s in only]
     notes, n = [], 0
     with ProcessPoolExecutor(args.jobs) as pool:
         for f in as_completed([pool.submit(build_set, j) for j in jobs]):
@@ -543,8 +576,9 @@ def main():
         s.add_argument("--only")
         s.add_argument("--jobs", type=int, default=4)
     sub.add_parser("catalogue")
+    sub.add_parser("derive")
     args = p.parse_args()
-    {"build": build, "models": models, "verify": verify, "catalogue": add_catalogue}[args.cmd](args)
+    {"build": build, "models": models, "verify": verify, "catalogue": add_catalogue, "derive": derive}[args.cmd](args)
 
 
 if __name__ == "__main__":
