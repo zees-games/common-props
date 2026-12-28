@@ -1,4 +1,4 @@
-## Loads every .gltf/.glb under a folder and fails on any engine error or warning while doing it.
+## Loads every .gltf/.glb under a folder and fails on any engine error while doing it (warnings pass).
 ## godot --headless --path <any folder> --script <this file> -- <folder> [<folder>...]   (packs.py load runs it on a pack)
 extends SceneTree
 
@@ -7,7 +7,9 @@ class Catch extends Logger:
 	var seen: PackedStringArray = []
 	var lock := Mutex.new()
 
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _notify: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _notify: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_WARNING:
+			return  # importer notes (spec-gloss, second UV map), not a failed image
 		lock.lock()
 		seen.append("%s %s (%s %s:%d)" % [code, rationale, function, file.get_file(), line])
 		lock.unlock()

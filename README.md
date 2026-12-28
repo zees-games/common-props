@@ -49,13 +49,17 @@ groups `game-<name>`. Nothing is downloaded by default.
 
 | Pack | Version | Files | Size |
 | --- | --- | ---: | ---: |
-| `gamemann/common-props-512` | 1.0.0 | 14923 | 3.7 GiB |
-| `gamemann/common-props-1k` | 1.0.0 | 7542 | 3.3 GiB |
-| `gamemann/common-props-2k` | 1.0.0 | 13325 | 6.8 GiB |
-| `gamemann/common-props-4k` | 1.0.0 | 14802 | 20.3 GiB |
+| `gamemann/common-props-512` | 1.0.1 | 14923 | 3.7 GiB |
+| `gamemann/common-props-1k` | 1.0.1 | 7542 | 3.3 GiB |
+| `gamemann/common-props-2k` | 1.0.1 | 13325 | 6.8 GiB |
+| `gamemann/common-props-4k` | 1.0.1 | 14802 | 20.3 GiB |
 
 `packs.py build --full --raw --tier T` builds the source folder; gs-cloud `publish_pack.sh publish --raw --no-import
 --kind pack` uploads it. Imported packs are about 5.7 times larger, so textures are decoded at run time.
+
+Check a published pack before and after uploading it: fetch it with gs-cloud `tools/pack_fetch.py`, then
+`tools/packs.py load --pack DIR --godot BIN` loads every glTF and GLB with the pack mounted and fails on any image
+error. 1.0.0 left the JPEG images of the Sketchfab glTFs untyped, so Godot read them as PNG; 1.0.1 names the type.
 
 ## Building packs
 
