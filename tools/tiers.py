@@ -660,8 +660,9 @@ def sketchfab_build(job):
                 uri = "tex/image%d.%s.%s" % (i, t, "png" if png else "jpg")
                 # 4:4:4: half-size chroma ruins maps whose channels are data (normals, packed roughness)
                 img.save(os.path.join(folder, uri), **({} if png else {"quality": QUALITY, "subsampling": 0}))
-                named.append(dict({k: v for k, v in doc["images"][i].items() if k not in ("bufferView", "mimeType")},
-                                  uri=uri))
+                # without a mimeType Godot tries a .jpg as PNG first and logs two errors for every image
+                named.append(dict({k: v for k, v in doc["images"][i].items() if k != "bufferView"},
+                                  uri=uri, mimeType="image/png" if png else "image/jpeg"))
             with open(os.path.join(folder, "model.%s.gltf" % t), "w", encoding="utf-8") as f:
                 json.dump(dict(mesh_doc, images=named), f, separators=(",", ":"))
     except Exception as e:

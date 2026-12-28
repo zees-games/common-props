@@ -6,6 +6,8 @@
   packs.py build --game NAME --out DIR [--tier T] [--dry-run] [--import | --raw]
   packs.py build --full --out DIR [--tier T] [--dry-run] [--import | --raw]
   packs.py verify                     every file a packed model refers to is in its pack, per game and tier
+  packs.py load --pack DIR            load every model of a published pack (a publisher's dist/ or pack_fetch.py's OUT) in Godot;
+                                      any engine error or warning fails
   packs.py scan --family DIR          refresh games/*.json from the *-maps repositories under DIR
 
 `build` makes a Godot project folder per pack (files laid out as GSMapStore reads them: pbr/, models/, sounds/) with
@@ -16,7 +18,7 @@ A tier (512, 1k, 2k, or 4k with --extra; default 1k) pack holds what the maps na
 tier, each model's `<stem>.<tier>.gltf` with what it draws and the listed sets at that tier. Other tiers stay out.
 In the pack `pbr-library/` is `pbr/`, so the tier glTFs' image paths are rewritten. The slicing and licence code is gs-map-convert's (gsbsp.storepack).
 """
-import argparse, json, os, posixpath, re, shutil, struct, subprocess, sys
+import argparse, json, os, posixpath, re, shutil, struct, subprocess, sys, tempfile
 from urllib.parse import unquote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -80,6 +82,14 @@ def refs(path):
     """The files a .gltf or .glb refers to, as written."""
     g = gltf_json(path)
     return [unquote(x["uri"]) for x in g.get("buffers", []) + g.get("images", []) if not x.get("uri", "data:").startswith("data:")]
+
+
+def untyped(path):
+    """The images a .gltf or .glb points to that Godot would decode wrongly: it takes one with no mimeType for a PNG."""
+    want = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+    return [x["uri"] for x in gltf_json(path).get("images", [])
+            if not x.get("uri", "data:").startswith("data:")
+            and x.get("mimeType", "image/png") != want.get(posixpath.splitext(x["uri"])[1].lower())]
 
 
 def packed(uri):
@@ -153,6 +163,9 @@ def check():
         full = specs[0][1]
         print("packs verify: %s: %d packs, full %d files (%d tier glTFs), %d references missing"
               % (tier, len(specs), len(full), sum(d.endswith(".%s.gltf" % tier) for d in full), len(found)))
+        found = ["%s: %s has no mimeType for %s" % (tier, d, u) for d, s in sorted(full.items())
+                 if d.endswith((".gltf", ".glb")) for u in untyped(real(s))[:1]]
+        print("packs verify: %s: %d glTFs with an untyped image" % (tier, len(found)))
         bad += found
     for line in bad[:10]:
         print("packs: " + line)
@@ -197,6 +210,22 @@ def pbr_library(out, sets):
         if not os.path.islink(os.path.join(lib, sid, tier)):
             os.symlink(real("pbr-library/%s/%s" % (sid, tier)), os.path.join(lib, sid, tier))
     return lib
+
+
+def load(args):
+    """Lays the pack's files out as a mount holds them and loads every model (check_pack_images.gd)."""
+    pack = os.path.abspath(args.pack)
+    with open(os.path.join(pack, "manifest.json"), encoding="utf-8") as f:
+        files = json.load(f)["files"]
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(pack), prefix="load-") as tmp:
+        for row in files:
+            to = os.path.join(tmp, "mount", row["path"])
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            os.link(os.path.join(pack, "objects", row["sha256"][:2], row["sha256"]), to)
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_pack_images.gd")
+        run = subprocess.run([args.godot, "--headless", "--path", tmp, "--script", script, "--", os.path.join(tmp, "mount")],
+                             timeout=7200)
+    sys.exit(run.returncode)
 
 
 def build(args):
@@ -363,6 +392,9 @@ def main():
     b.add_argument("--tier", default="1k", choices=TIERS)
     sub.add_parser("sizes").add_argument("--tier", default="1k", choices=TIERS)
     sub.add_parser("verify")
+    c = sub.add_parser("load")
+    c.add_argument("--pack", required=True)
+    c.add_argument("--godot", default="godot")
     s = sub.add_parser("scan")
     s.add_argument("--family", required=True)
     args = p.parse_args()
@@ -372,9 +404,10 @@ def main():
     EXTRA = os.path.abspath(args.extra) if args.extra else ""
     if getattr(args, "tier", "") == "4k" and not EXTRA:
         p.error("4k needs --extra")
-    converter(args.converter)
+    if args.cmd != "load":
+        converter(args.converter)
     {"sizes": lambda: sizes(args.tier), "build": lambda: build(args), "scan": lambda: scan(args),
-     "verify": lambda: sys.exit(1 if check() else 0)}[args.cmd]()
+     "verify": lambda: sys.exit(1 if check() else 0), "load": lambda: load(args)}[args.cmd]()
 
 
 if __name__ == "__main__":
