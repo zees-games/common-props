@@ -2,7 +2,19 @@ Shared props for the Gamespice games: models, their textures, the shared map tex
 here, instead of one in every maps repository. Asset page: <https://moddingcommunity.com/a/zee-common-props>
 
 > **Quality note:** assets are collected and converted by tools. Four tier packs are published
-> (1.0.0); games use them only when a player has them installed.
+> (1.0.1); games use them only when a player has them installed.
+
+![A sample of the prop models](docs/props.jpg)
+
+A sample of 40 models. Authors of the CC-BY ones are in [CREDITS.md](CREDITS.md).
+
+## What is in it
+
+| Kind | Count in `catalogue.tsv` |
+| --- | ---: |
+| Models | 1872 |
+| Shared texture files (PBR) | 2317 |
+| Sounds | 48 |
 
 ## Layout
 
@@ -120,7 +132,7 @@ python3 tools/packs.py scan --family /path/to/the/repos   # refresh games/*.json
 `GSMapStore` (gs-map) mounts the tier that matches `texture_quality` for the game's group:
 
 ```gdscript
-GSMapStore.tier_pack = {"id": "gamemann/common-props-{tier}", "version": "1.0.0", "group": "game-<name>"}
+GSMapStore.tier_pack = {"id": "gamemann/common-props-{tier}", "version": "1.0.1", "group": "game-<name>"}
 ```
 
 With `tier_download` false (the default) a tier is used only when all of its group is already on disk. Ultra uses 4k.
