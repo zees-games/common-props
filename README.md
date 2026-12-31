@@ -1,6 +1,8 @@
 Shared props for the Gamespice games: models, their textures, the shared map textures and the sounds of props. One copy
 here, instead of one in every maps repository. Asset page: <https://moddingcommunity.com/a/zee-common-props>
 
+Requires Godot 4.7+.
+
 > **Quality note:** assets are collected and converted by tools. Four tier packs are published
 > (1.0.1); games use them only when a player has them installed.
 
